@@ -12,7 +12,7 @@
  * - AW3D30: ALOS World 3D 30m
  *
  * Rate Limits: Public API has rate limits - use responsibly
- * No API key required for basic usage
+ * The terrain route supplies the provider credential on the server.
  */
 
 import axios from 'axios';
@@ -24,7 +24,6 @@ export interface OpenTopoParams {
   west: number;
   east: number;
   outputFormat: 'GTiff' | 'AAIGrid' | 'HFA';
-  API_Key?: string; // Optional - increases rate limits
 }
 
 export interface ElevationData {
@@ -52,13 +51,6 @@ export interface TerrainAnalysis {
  * OpenTopography API Client Class
  */
 export class OpenTopographyAPI {
-  private baseURL = 'https://portal.opentopography.org/API/globaldem';
-  private apiKey?: string;
-
-  constructor(apiKey?: string) {
-    this.apiKey = apiKey;
-  }
-
   /**
    * Fetch elevation data for a bounding box
    * @param bbox - [west, south, east, north] in decimal degrees
@@ -69,23 +61,9 @@ export class OpenTopographyAPI {
     bbox: [number, number, number, number],
     demType: OpenTopoParams['demtype'] = 'SRTMGL3'
   ): Promise<ElevationData> {
-    const [west, south, east, north] = bbox;
-
     try {
-      const params: OpenTopoParams = {
-        demtype: demType,
-        south,
-        north,
-        west,
-        east,
-        outputFormat: 'GTiff',
-        ...(this.apiKey && { API_Key: this.apiKey })
-      };
 
-      console.log('[OpenTopography] Fetching elevation data:', params);
-
-      const response = await axios.get(this.baseURL, {
-        params,
+      const response = await axios.post('/api/proxy/terrain', { bbox, demType }, {
         responseType: 'arraybuffer',
         timeout: 30000,
       });
@@ -95,7 +73,7 @@ export class OpenTopographyAPI {
 
       return elevationData;
     } catch (error) {
-      console.error('[OpenTopography] Error fetching elevation:', error);
+      console.error('[OpenTopography] Elevation data unavailable');
       throw new Error(`Failed to fetch elevation data: ${error}`);
     }
   }
@@ -221,7 +199,7 @@ export class OpenTopographyAPI {
     // const image = await tiff.getImage();
     // const data = await image.readRasters();
 
-    console.log('[OpenTopography] Using mock terrain data (GeoTIFF parsing not implemented)', data);
+    void data; // Placeholder decoder; no measured terrain values are derived here.
 
     // Generate realistic elevation data for Rwanda
     // Rwanda elevation ranges from ~900m (Lake Kivu shores) to ~4500m (Volcanoes)
@@ -263,15 +241,7 @@ export class OpenTopographyAPI {
     };
   }
 
-  /**
-   * Check if OpenTopography API is configured
-   */
-  isConfigured(): boolean {
-    return true; // No API key required for basic usage
-  }
 }
 
 // Singleton instance
-export const openTopographyAPI = new OpenTopographyAPI(
-  process.env.NEXT_PUBLIC_OPENTOPOGRAPHY_API_KEY
-);
+export const openTopographyAPI = new OpenTopographyAPI();

@@ -13,7 +13,7 @@ import { AlertBanner } from '@/components/alert-banner';
 import { RiskRecommendations } from '@/components/risk-recommendations';
 import { ValidationWarningBanner } from '@/components/validation-warning-banner';
 import { DownloadReportIconButton } from '@/components/download-report-button';
-import { derivePrediction } from '@/lib/reports/export-report';
+import { summarizeAssessment } from '@/lib/reports/export-report';
 import type { RiskLevel } from '@/types';
 
 // Mock data - in production this would come from your API
@@ -194,7 +194,7 @@ export function RiskSummary() {
               <MapPin className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
               <div>
                 <p className="font-medium text-primary">
-                  {analytics ? 'Live Risk Analysis' : 'Location Selected'}
+                  {analytics ? 'Current hazard assessment' : 'Selected location'}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
                   Coordinates:{' '}
@@ -204,7 +204,7 @@ export function RiskSummary() {
                 </p>
                 {analytics && (
                   <p className="text-xs text-green-600 mt-1">
-                    ✓ Using real-time climate data
+                    Provider inputs may include fallback estimates.
                   </p>
                 )}
                 {error && (
@@ -312,7 +312,7 @@ export function RiskSummary() {
                 : 'Rwanda',
               floodRisk: analytics.floodRisk.score,
               droughtRisk: analytics.droughtRisk.score,
-              prediction: derivePrediction(analytics.floodRisk.score, analytics.droughtRisk.score),
+              assessment: summarizeAssessment(analytics.floodRisk.score, analytics.droughtRisk.score),
               timestamp: new Date().toISOString(),
               timeRange: 'Current',
               alerts: alerts.map((a) => ({

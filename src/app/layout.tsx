@@ -17,20 +17,20 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "I-si - Climate Risk Prediction Platform",
-  description: "Climate risk prediction and visualization platform for Rwanda using satellite data",
+  title: "Climate Risk Prediction and Visualization Platform | ISI App",
+  description: "ISI App supports environmental monitoring, current hazard assessment and experimental flood and drought prediction for the REMA case study in Rwanda.",
   keywords: ["climate", "risk", "prediction", "Rwanda", "satellite", "NASA", "CHIRPS", "NDVI"],
   authors: [{ name: "I-si Team" }],
   openGraph: {
-    title: "I-si - Climate Risk Prediction Platform",
-    description: "Climate risk prediction and visualization platform for Rwanda using satellite data",
+    title: "Climate Risk Prediction and Visualization Platform | ISI App",
+    description: "ISI App supports environmental monitoring, current hazard assessment and experimental flood and drought prediction for the REMA case study in Rwanda.",
     type: "website",
     locale: "en_US",
   },
   twitter: {
     card: "summary_large_image",
-    title: "I-si - Climate Risk Prediction Platform",
-    description: "Climate risk prediction and visualization platform for Rwanda using satellite data",
+    title: "Climate Risk Prediction and Visualization Platform | ISI App",
+    description: "ISI App supports environmental monitoring, current hazard assessment and experimental flood and drought prediction for the REMA case study in Rwanda.",
   },
 };
 

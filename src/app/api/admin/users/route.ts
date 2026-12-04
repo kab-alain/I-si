@@ -1,12 +1,15 @@
+import { authorize } from '@/lib/auth/session';
 import { saveAuditLog } from "@/lib/audit";
 import { NextResponse } from 'next/server';
 import { getAllUsers, updateUserApprovalStatus } from '@/lib/db/users-db';
 import type { ApprovalStatus } from '@/lib/types/user';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const access = await authorize(request, ['admin']);
+    if (access.error) return access.error;
     await saveAuditLog("FETCH_USERS", {
-      route: "/api/admin/users",
+      user: access.user.email, route: "/api/admin/users",
       time: new Date().toISOString()
     });
     const users = await getAllUsers();
@@ -14,7 +17,7 @@ export async function GET() {
   } catch (error: unknown) {
     console.error('[API Admin Users] Error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal Server Error' },
+      { error: 'Service unavailable' },
       { status: 500 }
     );
   }
@@ -22,6 +25,8 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
+    const access = await authorize(request, ['admin']);
+    if (access.error) return access.error;
     const { userId, action } = await request.json();
 
     if (!userId || !action) {
@@ -49,7 +54,7 @@ export async function PATCH(request: Request) {
   } catch (error: unknown) {
     console.error('[API Admin Users PATCH] Error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal Server Error' },
+      { error: 'Service unavailable' },
       { status: 500 }
     );
   }

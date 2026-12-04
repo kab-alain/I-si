@@ -432,8 +432,7 @@ export function RiskAnalytics() {
             {riskData.overall.level === 'high' && (
               <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800">
                 <p className="text-sm text-red-800 dark:text-red-200">
-                  <strong>Immediate Action Required:</strong> High overall risk detected. 
-                  Monitor all risk factors closely and implement emergency preparedness measures.
+                  <strong>Elevated assessment indicator.</strong> Review the source dates and contributing factors before using this result for planning.
                 </p>
               </div>
             )}
@@ -441,8 +440,7 @@ export function RiskAnalytics() {
             {riskData.components.flood.score > 0.7 && (
           <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800">
             <p className="text-sm text-red-800 dark:text-red-200">
-                  <strong>Flood Risk Alert:</strong> High flood risk detected. 
-                  Monitor water levels and prepare evacuation plans if necessary.
+                  <strong>Elevated flood indicator.</strong> Compare rainfall and water-level observations with the selected area’s exposure.
                 </p>
               </div>
             )}
@@ -450,8 +448,7 @@ export function RiskAnalytics() {
             {riskData.components.drought.score > 0.7 && (
               <div className="p-3 rounded-lg bg-orange-50 dark:bg-orange-950 border border-orange-200 dark:border-orange-800">
                 <p className="text-sm text-orange-800 dark:text-orange-200">
-                  <strong>Drought Risk Alert:</strong> High drought risk detected. 
-                  Monitor water resources and consider water conservation measures.
+                  <strong>Elevated drought indicator.</strong> Review water-resource observations and consider conservation measures.
             </p>
           </div>
             )}

@@ -23,9 +23,9 @@ function createPool(): Pool {
     // Explicit empty string for no-password local Postgres (node-pg requires string type)
     password: parsed.password ?? process.env.PGPASSWORD ?? '',
     ssl:
-      connectionString.includes('localhost') || connectionString.includes('127.0.0.1')
+      ['localhost', '127.0.0.1', '::1'].includes(parsed.host || '')
         ? false
-        : { rejectUnauthorized: false },
+        : { rejectUnauthorized: true, ca: process.env.PG_CA_CERT?.replace(/\\n/g, '\n') },
   };
 
   return new Pool(config);
@@ -56,6 +56,7 @@ export async function initDb() {
       const message = err instanceof Error ? err.message : String(err);
       if (message.includes('database') && message.includes('does not exist')) {
         const parsed = parse(getDatabaseUrl());
+        if (!['localhost', '127.0.0.1', '::1'].includes(parsed.host ?? '')) throw err;
         const adminPool = new Pool({
           user: parsed.user || 'postgres',
           host: parsed.host || 'localhost',
@@ -64,65 +65,86 @@ export async function initDb() {
           password: parsed.password ?? process.env.PGPASSWORD ?? '',
           ssl: false,
         });
-        await adminPool.query(`CREATE DATABASE ${parsed.database || 'isi_climate'}`);
-        await adminPool.end();
+        try {
+          const name = (parsed.database || 'isi_climate').replaceAll('"', '""');
+          await adminPool.query('CREATE DATABASE "' + name + '"');
+        } finally {
+          await adminPool.end();
+        }
       } else {
         throw err;
       }
     }
 
-    await pool.query('CREATE EXTENSION IF NOT EXISTS "uuid-ossp";').catch(() => {
-      console.log('[Postgres] uuid-ossp extension already exists or is not supported. Relying on built-ins.');
-    });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(57624133)');
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS users (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          email VARCHAR(255) NOT NULL,
+          name VARCHAR(255) NOT NULL,
+          role VARCHAR(50) NOT NULL,
+          password_hash VARCHAR(255),
+          organization VARCHAR(255),
+          approval_status VARCHAR(50) DEFAULT 'approved',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          CONSTRAINT unique_email_role UNIQUE (email, role)
+        );
+      `);
 
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS users (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        email VARCHAR(255) NOT NULL,
-        name VARCHAR(255) NOT NULL,
-        role VARCHAR(50) NOT NULL,
-        password_hash VARCHAR(255),
-        organization VARCHAR(255),
-        approval_status VARCHAR(50) DEFAULT 'approved',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        CONSTRAINT unique_email_role UNIQUE (email, role)
-      );
-    `);
+      await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);`);
+      await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS organization VARCHAR(255);`);
+      await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status VARCHAR(50) DEFAULT 'approved';`);
 
-    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);`);
-    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS organization VARCHAR(255);`);
-    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status VARCHAR(50) DEFAULT 'approved';`);
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS subscriptions (
+          id VARCHAR(255) PRIMARY KEY,
+          email VARCHAR(255) NOT NULL UNIQUE,
+          lat DOUBLE PRECISION NOT NULL,
+          lon DOUBLE PRECISION NOT NULL,
+          location VARCHAR(255),
+          preferences JSONB NOT NULL,
+          is_active BOOLEAN DEFAULT false,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          last_notified TIMESTAMP,
+          verified_at TIMESTAMP,
+          unsubscribe_token VARCHAR(255) NOT NULL UNIQUE
+        );
+      `);
 
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS otps (
-        email VARCHAR(255) NOT NULL,
-        role VARCHAR(50) NOT NULL,
-        otp VARCHAR(6) NOT NULL,
-        expires_at TIMESTAMP NOT NULL,
-        PRIMARY KEY (email, role)
-      );
-    `);
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS subscriptions (
-        id VARCHAR(255) PRIMARY KEY,
-        email VARCHAR(255) NOT NULL UNIQUE,
-        lat DOUBLE PRECISION NOT NULL,
-        lon DOUBLE PRECISION NOT NULL,
-        location VARCHAR(255),
-        preferences JSONB NOT NULL,
-        is_active BOOLEAN DEFAULT false,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        last_notified TIMESTAMP,
-        verified_at TIMESTAMP,
-        unsubscribe_token VARCHAR(255) NOT NULL UNIQUE
-      );
-    `);
-
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS auth_sessions (
+          token_hash TEXT PRIMARY KEY,
+          user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          role VARCHAR(50) NOT NULL,
+          otp_hash TEXT,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          expires_at TIMESTAMPTZ NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS security_rate_limits (
+          bucket TEXT PRIMARY KEY,
+          hits INTEGER NOT NULL,
+          expires_at TIMESTAMPTZ NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS audit_logs (
+          id BIGSERIAL PRIMARY KEY,
+          action TEXT NOT NULL,
+          data JSONB NOT NULL
+        );
+      `);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
     dbInitialized = true;
     console.log('[Postgres] Database schema initialized successfully');
   } catch (error) {
-    console.error('[Postgres] Database initialization failed:', error);
+    console.error('[Postgres] Database initialization failed');
     throw error;
   }
 }

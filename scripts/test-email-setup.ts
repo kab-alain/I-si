@@ -1,3 +1,4 @@
+import readline from 'node:readline';
 /**
  * Test Email Configuration Script
  *
@@ -48,7 +49,6 @@ async function testEmailSetup() {
   console.log('To test email delivery, provide an email address:');
   console.log('(Press Ctrl+C to skip)\n');
 
-  const readline = require('readline');
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,

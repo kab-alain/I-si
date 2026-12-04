@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Bot, X, Minimize2, Maximize2 } from 'lucide-react';
+import { useAuthStore } from '@/lib/store/auth-store';
 import { ClimateChat } from './climate-chat';
 import { usePathname } from 'next/navigation';
 
@@ -15,6 +16,7 @@ export function GlobalAIAssistant({ defaultOpen = false }: GlobalAIAssistantProp
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [isMinimized, setIsMinimized] = useState(false);
   const [agent, setAgent] = useState<'climateAnalyst' | 'floodRiskAssessor' | 'agriculturalAdvisor'>('climateAnalyst');
+  const { isAuthenticated, setAuthModalOpen } = useAuthStore();
   const pathname = usePathname();
 
   // Set context-aware agent based on current page
@@ -30,6 +32,7 @@ export function GlobalAIAssistant({ defaultOpen = false }: GlobalAIAssistantProp
 
   // Toggle open/close
   const handleToggle = () => {
+    if (!isAuthenticated) { setAuthModalOpen(true); return; }
     if (isMinimized) {
       setIsMinimized(false);
     } else {
@@ -59,7 +62,7 @@ export function GlobalAIAssistant({ defaultOpen = false }: GlobalAIAssistantProp
       )}
 
       {/* Chat Panel */}
-      {isOpen && (
+      {isOpen && isAuthenticated && (
         <div
           className={`fixed z-50 transition-all duration-300 ${
             isMinimized

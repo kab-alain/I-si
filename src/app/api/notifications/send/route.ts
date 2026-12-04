@@ -13,13 +13,13 @@ import { generateWeatherAlertEmail, generateWeatherDigestEmail } from '@/lib/ema
 import type { WeatherAlertForEmail } from '@/lib/types/notifications';
 
 // Protect this endpoint with an API key
-const CRON_SECRET = process.env.CRON_SECRET || 'development-secret';
+const CRON_SECRET = process.env.CRON_SECRET;
 
 export async function POST(request: NextRequest) {
   try {
     // Verify authorization
     const authHeader = request.headers.get('authorization');
-    if (authHeader !== `Bearer ${CRON_SECRET}`) {
+    if (!CRON_SECRET || authHeader !== `Bearer ${CRON_SECRET}`) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -153,17 +153,12 @@ export async function POST(request: NextRequest) {
             // Update last notified timestamp
             await updateLastNotified(subscription.id);
             sentCount++;
-            console.log(`[Notifications] Sent to ${subscription.email} (${filteredAlerts.length} alerts)`);
           } else {
             errorCount++;
-            console.error(`[Notifications] Failed to send to ${subscription.email}`);
           }
-        } else {
-          console.log(`[Notifications] No alerts for ${subscription.email}`);
         }
-      } catch (error) {
+      } catch {
         errorCount++;
-        console.error(`[Notifications] Error processing ${subscription.email}:`, error);
       }
     }
 
@@ -175,8 +170,8 @@ export async function POST(request: NextRequest) {
       sent: sentCount,
       errors: errorCount,
     });
-  } catch (error) {
-    console.error('[Notifications] Send error:', error);
+  } catch {
+    console.error('[Notifications] Delivery job failed');
     return NextResponse.json({ error: 'Failed to send notifications' }, { status: 500 });
   }
 }

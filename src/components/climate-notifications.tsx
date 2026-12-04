@@ -31,7 +31,7 @@ export function ClimateNotifications() {
         setIsEnabled(true);
         showNotification(
           'Climate Alerts Enabled! 🌍',
-          'You will now receive real-time climate risk alerts for Rwanda.',
+          'This browser has granted permission for ISI environmental notifications.',
           { tag: 'welcome' }
         );
         toast.success('Notifications enabled!');
@@ -70,12 +70,12 @@ export function ClimateNotifications() {
           )}
           <div className="flex-1">
             <p className="text-sm font-medium">
-              {isEnabled ? 'Alerts Active' : 'Alerts Disabled'}
+              {isEnabled ? 'Browser permission granted' : 'Browser notifications off'}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
               {isEnabled
-                ? 'You will receive real-time climate risk notifications'
-                : 'Enable notifications to get instant climate alerts'}
+                ? 'Browser permission is available for environmental notifications.'
+                : 'Allow this browser to display environmental notifications.'}
             </p>
           </div>
         </div>
@@ -127,35 +127,3 @@ export function showNotification(
 }
 
 // Auto-monitor and send alerts
-export function useClimateMonitoring(enabled: boolean) {
-  useEffect(() => {
-    if (!enabled) return;
-
-    // Check for climate alerts every 30 minutes
-    const interval = setInterval(() => {
-      checkForAlerts();
-    }, 30 * 60 * 1000);
-
-    // Check immediately on mount
-    checkForAlerts();
-
-    return () => clearInterval(interval);
-  }, [enabled]);
-}
-
-async function checkForAlerts() {
-  // This would connect to your real-time monitoring system
-  // For now, it's a placeholder for demonstration
-  const hasAlert = Math.random() > 0.9; // 10% chance of alert
-
-  if (hasAlert) {
-    showNotification(
-      '⚠️ Climate Alert',
-      'Unusual temperature patterns detected in Kigali region. Check the dashboard for details.',
-      {
-        tag: 'climate-alert',
-        requireInteraction: true,
-      }
-    );
-  }
-}

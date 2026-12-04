@@ -60,8 +60,9 @@ export default function MapPage() {
             <div className="p-4 space-y-4 pt-14 md:pt-4">
               <div>
                 <h1 className="text-xl md:text-2xl font-bold mb-1">Climate Risk Map</h1>
+                <p className="text-xs text-muted-foreground">Explore imagery and current hazard indicators. Select a location for experimental future estimates.</p>
                 <p className="text-muted-foreground text-xs md:text-sm">
-                  Interactive visualization & 30-day climate assessment across Rwanda
+                  Rwanda environmental monitoring and decision support
                 </p>
               </div>
 

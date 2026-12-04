@@ -1,6 +1,7 @@
 # Climate Risk Prediction and Visualization Platform
 
-A comprehensive Next.js application for climate risk assessment and visualization, specifically designed for Rwanda. This platform combines multiple data sources to provide real-time flood risk, drought risk, and flood prediction analysis with interactive map visualization.
+ISI App is an academic REMA case study for environmental monitoring, current hazard assessment, experimental prediction, GIS visualization and adaptation planning. See [Phase 2 implementation and configuration](docs/phase-2-rema-alignment.md) for the current access model, provider configuration and limitations of the legacy analysis paths.
+
 
 ## video demo
 ([video Link](https://drive.google.com/drive/folders/1s9kWNpgV6TT5-AhVbj-o02ZuN0vgTGyM?usp=sharing))
@@ -9,9 +10,8 @@ A comprehensive Next.js application for climate risk assessment and visualizatio
 
 ### Core Functionality
 
-- **Flood Risk Assessment**: Combines NASA POWER rainfall data with OpenTopography elevation/slope analysis
-- **Drought Risk Monitoring**: Integrates precipitation deficit, temperature anomalies, and vegetation health (NDVI)
-- **Flood Prediction**: Uses past rainfall trends to predict future flood risk (7-day forecast)
+- Current flood and drought hazard indicators include legacy approximations. See the Phase 2 limitations before interpreting a map or report.
+- The experimental prediction view is distinct from current assessment. Predictive skill and forecast horizons still require evaluation.
 - **Interactive Map Visualization**: Toggle-able risk layers with semi-transparent overlays
 - **Comprehensive Popups**: Click any location to see detailed climate data and risk scores
 
@@ -53,7 +53,7 @@ yarn install
 3. **Set up environment variables**
 
 ```bash
-cp env.txt .env.local
+# Create .env.local with your server configuration
 ```
 
 4. **Configure API keys** (see API Setup section below)
@@ -84,11 +84,11 @@ NEXT_PUBLIC_NASA_POWER_BASE_URL=https://power.larc.nasa.gov/api/
 
 # Sentinel Hub API (Required for satellite data)
 NEXT_PUBLIC_SENTINEL_HUB_INSTANCE_ID=your_sentinel_hub_instance_id
-NEXT_PUBLIC_SENTINEL_CLIENT_ID=your_sentinel_client_id
-NEXT_PUBLIC_SENTINEL_CLIENT_SECRET=your_sentinel_client_secret
+SENTINEL_CLIENT_ID=your_sentinel_client_id
+SENTINEL_CLIENT_SECRET=your_sentinel_client_secret
 
 # OpenTopography API (No key required - public API with rate limits)
-NEXT_PUBLIC_OPENTOPOGRAPHY_API_URL=https://cloud.sdfi.dk/api/
+OPENTOPOGRAPHY_API_KEY=your_server_side_key
 
 # Default Map Center (Rwanda)
 NEXT_PUBLIC_DEFAULT_LAT=-1.9403
@@ -130,11 +130,9 @@ NEXT_PUBLIC_APP_DESCRIPTION=Climate Risk Prediction and Visualization Platform f
 - Rate limits: 1000 requests per day
 - Data available globally with 0.5° resolution
 
-#### 4. OpenTopography (No setup required)
+#### 4. OpenTopography
 
-- Public API with no authentication required
-- Rate limits: 1000 requests per day
-- Provides global elevation data (SRTM, ASTER, etc.)
+Configure OPENTOPOGRAPHY_API_KEY on the server for the terrain proxy. DEM decoding and legacy terrain approximations require Phase 3 verification.
 
 ## Project Structure
 
@@ -165,34 +163,9 @@ src/
 └── types/                        # TypeScript type definitions
 ```
 
-## Risk Calculation Algorithms
+## Analytical interpretation
 
-### Flood Risk Index
-
-Combines multiple factors with weighted scoring:
-
-- **Rainfall Intensity (35%)**: Recent precipitation, intensity trends, antecedent moisture
-- **Terrain Characteristics (30%)**: Elevation, slope, topographic wetness index
-- **Vegetation Cover (15%)**: NDVI-based runoff potential
-- **Historical Flood Frequency (20%)**: Past flood events and seasonal patterns
-
-### Drought Risk Index
-
-Multi-factor drought assessment:
-
-- **Precipitation Deficit (40%)**: Recent vs. historical rainfall patterns
-- **Temperature Anomaly (25%)**: Temperature trends and heat stress
-- **Vegetation Health (25%)**: NDVI-based vegetation stress
-- **Soil Moisture (10%)**: NDWI-based soil moisture indicators
-
-### Flood Prediction Score
-
-Time-based flood risk forecasting:
-
-- **Recent Rainfall (40%)**: Last 7 days rainfall sum and trends
-- **Historical Patterns (30%)**: Seasonal risk and historical flood frequency
-- **Terrain Factors (20%)**: Elevation, slope, drainage characteristics
-- **Vegetation Cover (10%)**: NDVI-based runoff potential
+The application contains multiple historical scoring paths. Current indices, experimental projections and legacy substitute inputs need separate validation. The Phase 2 report records these limits. Use the subsequent assessment and prediction evaluations for equations, reference periods, horizons and performance evidence.
 
 ## Map Layers
 
@@ -200,7 +173,7 @@ Time-based flood risk forecasting:
 
 1. **Flood Risk**: Real-time flood risk assessment
 2. **Drought Risk**: Current drought conditions
-3. **Flood Prediction**: 7-day flood risk forecast
+3. **Flood Prediction**: experimental flood-risk projection
 4. **Vegetation Health (NDVI)**: Satellite-based vegetation monitoring
 5. **Rainfall Anomaly**: Precipitation pattern analysis
 

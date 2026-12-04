@@ -1,31 +1,23 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { providerAccess, readJson, rwandaPoint } from '@/lib/server/provider-request';
 
-const ELEVATION_API_URL = 'https://api.open-elevation.com/api/v1/lookup';
+const batch = z.object({ locations: z.array(z.object({
+  latitude: z.number(), longitude: z.number(),
+}).strict().refine(p => rwandaPoint.safeParse([p.longitude, p.latitude]).success)).min(1).max(100) }).strict();
 
-export async function POST(req: NextRequest) {
+export async function POST(request: Request) {
+  const denied = await providerAccess(request, 'elevation');
+  if (denied) return denied;
+  const selection = batch.safeParse(await readJson(request));
+  if (!selection.success) return Response.json({ error: 'Invalid elevation point list' }, { status: 400 });
   try {
-    const body = await req.json();
-
-    const response = await fetch(ELEVATION_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify(body),
+    const result = await fetch('https://api.open-elevation.com/api/v1/lookup', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(selection.data),
+      signal: AbortSignal.timeout(15000), redirect: 'error',
     });
-
-    if (!response.ok) {
-      throw new Error(`Elevation API returned ${response.status}`);
-    }
-
-    const result = await response.json();
-    return NextResponse.json(result);
-  } catch (error) {
-    console.error('Elevation Proxy Error:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch elevation data' },
-      { status: 500 }
-    );
+    if (!result.ok) throw new Error();
+    return Response.json(await result.json());
+  } catch {
+    return Response.json({ error: 'Elevation unavailable' }, { status: 502 });
   }
 }

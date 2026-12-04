@@ -12,9 +12,8 @@ async function ensureAlertsFile(): Promise<RiskAlert[]> {
   try {
     const content = await fs.readFile(ALERTS_FILE, 'utf-8');
     return JSON.parse(content) as RiskAlert[];
-  } catch {
-    await fs.mkdir(path.dirname(ALERTS_FILE), { recursive: true });
-    await fs.writeFile(ALERTS_FILE, '[]', 'utf-8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     return [];
   }
 }

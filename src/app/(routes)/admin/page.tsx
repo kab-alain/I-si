@@ -33,6 +33,18 @@ interface SubscriptionStats {
 }
 
 export default function AdminPage() {
+  return (
+    <div className="min-h-screen bg-background">
+      <Navigation />
+
+      <AuthGuard allowedRoles={['admin']}>
+        <DashboardContent />
+      </AuthGuard>
+    </div>
+  );
+}
+
+function DashboardContent() {
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [stats, setStats] = useState<SubscriptionStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -122,10 +134,7 @@ export default function AdminPage() {
   const pendingAnalysts = users.filter((u) => u.role === 'analyst' && u.approvalStatus === 'pending');
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-
-      <AuthGuard allowedRoles={['admin']}>
+    <>
         <div className="container mx-auto px-4 py-8 max-w-7xl">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
@@ -165,7 +174,7 @@ export default function AdminPage() {
                   <Users className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{users.length + 1}</div>
+                  <div className="text-2xl font-bold">{users.length}</div>
                   <p className="text-xs text-muted-foreground mt-1">
                     {users.filter(u => u.role === 'analyst').length} Analysts / {users.filter(u => u.role === 'public_user').length} Public / 1 Admin
                   </p>
@@ -260,18 +269,6 @@ export default function AdminPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {/* Render hardcoded Admin as first item for completeness */}
-                        <tr className="border-b bg-primary/5 hover:bg-primary/10 transition-colors">
-                          <td className="p-4 font-medium flex items-center gap-1.5">
-                            System Administrator
-                          </td>
-                          <td className="p-4">admin@isi.rw</td>
-                          <td className="p-4">{getRoleBadge('admin')}</td>
-                          <td className="p-4 text-xs text-muted-foreground">—</td>
-                          <td className="p-4">{getApprovalBadge('approved')}</td>
-                          <td className="p-4 text-xs text-muted-foreground">Hardcoded Core</td>
-                          <td className="p-4">—</td>
-                        </tr>
                         
                         {users.map((user) => (
                           <tr key={user.id} className="border-b hover:bg-muted/40 transition-colors">
@@ -332,7 +329,7 @@ export default function AdminPage() {
                     </Badge>
                   </div>
                   <p className="text-2xs text-muted-foreground leading-relaxed">
-                    If credentials are set in <code>.env.local</code>, real emails are dispatched. Otherwise, mock logs print to standard stdout on the server terminal.
+                    Email delivery requires a configured mail provider. Delivery failures are reported to the caller.
                   </p>
                 </div>
 
@@ -353,7 +350,6 @@ export default function AdminPage() {
             <AuditLogsPanel />
           </div>
         </div>
-      </AuthGuard>
-    </div>
+    </>
   );
 }

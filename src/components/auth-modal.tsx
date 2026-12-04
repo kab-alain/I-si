@@ -189,7 +189,7 @@ export function AuthModal() {
       const res = await fetch('/api/auth/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, role }),
+        body: JSON.stringify({ email, role, password }),
       });
 
       const data = await res.json();
@@ -315,7 +315,7 @@ export function AuthModal() {
                     <Input
                       id="login-email"
                       type="email"
-                      placeholder={role === 'admin' ? 'name@example.com' : 'Enter your email'}
+                      placeholder='Enter your email'
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       disabled={loading}

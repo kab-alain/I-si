@@ -2,7 +2,7 @@
  * PostgreSQL-based audit log storage (replaces file-based storage).
  */
 
-import db from '@/lib/db';
+import { query } from './postgres';
 import type { AuditAction, AuditLogEntry } from '@/lib/types/audit-log';
 
 function generateLogId(): string {
@@ -21,7 +21,7 @@ export async function createAuditLog(
     action,
     details,
   };
-  await db.query(
+  await query(
     "INSERT INTO audit_logs (action, data) VALUES ($1, $2)",
     [action, JSON.stringify(entry)]
   );
@@ -29,11 +29,11 @@ export async function createAuditLog(
 }
 
 export async function getAuditLogs(limit = 200): Promise<AuditLogEntry[]> {
-  const result = await db.query(
-    "SELECT data FROM audit_logs ORDER BY id DESC LIMIT $1",
+  const result = await query(
+    "SELECT id, action, data FROM audit_logs ORDER BY id DESC LIMIT $1",
     [limit]
   );
-  return result.rows.map((row: { data: AuditLogEntry | string }, idx: number) => {
+  return result.rows.map((row: { id: string; action: string; data: AuditLogEntry | string }) => {
     let entry: any;
     if (typeof row.data === 'string') {
       try {
@@ -45,10 +45,10 @@ export async function getAuditLogs(limit = 200): Promise<AuditLogEntry[]> {
       entry = { ...row.data };
     }
     return {
-      id: entry.id || `log_${idx}_${Date.now()}`,
+      id: entry.id || String(row.id),
       timestamp: entry.timestamp || entry.time || entry.createdAt || new Date().toISOString(),
       user: entry.user || 'Unknown',
-      action: entry.action || 'system',
+      action: row.action || entry.action,
       details: entry.details || '',
     } as AuditLogEntry;
   });

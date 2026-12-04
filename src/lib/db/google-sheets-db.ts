@@ -26,37 +26,20 @@ function mapRowToSubscription(row: any): EmailSubscription {
   };
 }
 
-async function callScript(action: string, method: 'GET' | 'POST' = 'GET', data?: any) {
-  if (!SCRIPT_URL) {
-    throw new Error('GOOGLE_SHEETS_SCRIPT_URL not configured');
-  }
-
-  let url = `${SCRIPT_URL}?action=${action}`;
-
-  if (method === 'GET' && data) {
-    Object.keys(data).forEach(key => {
-      url += `&${key}=${encodeURIComponent(data[key])}`;
-    });
-  }
-
-  const options: RequestInit = {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  };
-
-  if (method === 'POST' && data) {
-    options.body = JSON.stringify(data);
-  }
-
-  const response = await fetch(url, options);
-
-  if (!response.ok) {
-    throw new Error(`Google Sheets API error: ${response.statusText}`);
-  }
-
-  return response.json();
+async function callScript(action: string, data?: unknown) {
+  const secret = process.env.GOOGLE_SHEETS_SHARED_SECRET;
+  if (!SCRIPT_URL || !secret) throw new Error('Subscription service is not configured');
+  const response = await fetch(SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, data, secret }),
+    signal: AbortSignal.timeout(15000),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Subscription service unavailable');
+  const result = await response.json();
+  if (result?.error) throw new Error('Subscription service rejected the operation');
+  return result;
 }
 
 export async function createSubscription(
@@ -95,7 +78,7 @@ export async function createSubscription(
     return mapRowToSubscription(res.rows[0]);
   }
 
-  return callScript('create', 'POST', {
+  return callScript('create', {
     email,
     coordinates,
     preferences,
@@ -116,7 +99,7 @@ export async function verifySubscription(id: string): Promise<EmailSubscription 
     return mapRowToSubscription(res.rows[0]);
   }
 
-  return callScript('verify', 'POST', { id });
+  return callScript('verify', { id });
 }
 
 export async function getSubscription(id: string): Promise<EmailSubscription | null> {
@@ -126,7 +109,7 @@ export async function getSubscription(id: string): Promise<EmailSubscription | n
     return mapRowToSubscription(res.rows[0]);
   }
 
-  return callScript('getById', 'GET', { id });
+  return callScript('getById', { id });
 }
 
 export async function getSubscriptionByEmail(email: string): Promise<EmailSubscription | null> {
@@ -136,7 +119,7 @@ export async function getSubscriptionByEmail(email: string): Promise<EmailSubscr
     return mapRowToSubscription(res.rows[0]);
   }
 
-  return callScript('getByEmail', 'GET', { email });
+  return callScript('getByEmail', { email });
 }
 
 export async function getActiveSubscriptions(): Promise<EmailSubscription[]> {
@@ -145,7 +128,7 @@ export async function getActiveSubscriptions(): Promise<EmailSubscription[]> {
     return (res.rows || []).map(mapRowToSubscription);
   }
 
-  return callScript('getActive', 'GET');
+  return callScript('getActive');
 }
 
 export async function updateSubscriptionPreferences(
@@ -175,7 +158,7 @@ export async function updateSubscriptionPreferences(
     return mapRowToSubscription(res.rows[0]);
   }
 
-  return callScript('update', 'POST', { id, preferences });
+  return callScript('update', { id, preferences });
 }
 
 export async function updateLastNotified(id: string): Promise<void> {
@@ -189,7 +172,7 @@ export async function updateLastNotified(id: string): Promise<void> {
     return;
   }
 
-  await callScript('updateLastNotified', 'POST', { id });
+  await callScript('updateLastNotified', { id });
 }
 
 export async function unsubscribeByToken(token: string): Promise<boolean> {
@@ -204,7 +187,7 @@ export async function unsubscribeByToken(token: string): Promise<boolean> {
     return (res.rows && res.rows.length > 0);
   }
 
-  const result = await callScript('unsubscribe', 'POST', { token });
+  const result = await callScript('unsubscribe', { token });
   return result.success;
 }
 
@@ -214,7 +197,7 @@ export async function deleteSubscription(id: string): Promise<boolean> {
     return (res.rows && res.rows.length > 0);
   }
 
-  const result = await callScript('delete', 'POST', { id });
+  const result = await callScript('delete', { id });
   return result.success;
 }
 
@@ -244,7 +227,7 @@ export async function getSubscriptionsNeedingNotifications(): Promise<EmailSubsc
     });
   }
 
-  return callScript('getNeedingNotifications', 'GET');
+  return callScript('getNeedingNotifications');
 }
 
 export async function getSubscriptionStats(): Promise<{
@@ -277,5 +260,5 @@ export async function getSubscriptionStats(): Promise<{
     return stats;
   }
 
-  return callScript('getStats', 'GET');
+  return callScript('getStats');
 }

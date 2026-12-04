@@ -73,6 +73,7 @@ export function useEarlyWarningAlerts({
     setAlerts((prev) =>
       prev.map((a) => (a.id === alertId ? { ...a, acknowledged: true } : a))
     );
+    if (user?.role !== 'admin') return;
     try {
       await fetch('/api/alerts', {
         method: 'POST',
@@ -82,7 +83,7 @@ export function useEarlyWarningAlerts({
     } catch {
       // Dismissed locally regardless
     }
-  }, [user?.email]);
+  }, [user?.email, user?.role]);
 
   return { alerts, dismissAlert };
 }

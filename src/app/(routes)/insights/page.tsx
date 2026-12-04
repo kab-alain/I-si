@@ -11,7 +11,7 @@ import { Download, RefreshCw, Calendar, History, TrendingUp } from 'lucide-react
 import { useHistoricalTemperature, useHistoricalPrecipitation, useClimateStatistics, useMultiLocationComparison, useHumidityData, useWindData, useSolarRadiationData } from '@/hooks/use-historical-climate-data';
 import { useLocationAnalytics } from '@/hooks/use-location-analytics';
 import { DownloadReportIconButton } from '@/components/download-report-button';
-import { derivePrediction } from '@/lib/reports/export-report';
+import { summarizeAssessment } from '@/lib/reports/export-report';
 import { TemperatureChart } from '@/components/charts/temperature-chart';
 import { PrecipitationChart } from '@/components/charts/precipitation-chart';
 import { ComparisonChart } from '@/components/charts/comparison-chart';
@@ -31,6 +31,18 @@ type ViewMode = 'current' | 'historical';
 type ChartType = 'line' | 'bar' | 'area';
 
 export default function InsightsPage() {
+  return (
+    <div className="min-h-screen bg-background">
+      <Navigation />
+
+      <AuthGuard allowedRoles={['analyst', 'admin']}>
+        <DashboardContent />
+      </AuthGuard>
+    </div>
+  );
+}
+
+function DashboardContent() {
   // Zustand store for insights context - use individual selectors to prevent unnecessary re-renders
   const viewMode = useInsightsStore((state) => state.viewMode);
   const setViewMode = useInsightsStore((state) => state.setViewMode);
@@ -99,10 +111,7 @@ export default function InsightsPage() {
   const isLoading = tempLoading || precipLoading || statsLoading;
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-
-      <AuthGuard allowedRoles={['analyst', 'admin']}>
+    <>
         <div className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="mb-8">
@@ -111,7 +120,7 @@ export default function InsightsPage() {
               <h1 className="text-3xl font-bold mb-2">Climate Insights Dashboard</h1>
               <p className="text-muted-foreground">
                 {viewMode === 'current'
-                  ? 'Real-time climate data analysis and historical trends for Rwanda'
+                  ? 'Environmental monitoring, current hazard indicators and historical trends for Rwanda'
                   : 'Deep historical analysis of flood and drought patterns (3-10 years)'}
               </p>
             </div>
@@ -179,12 +188,12 @@ export default function InsightsPage() {
 
               <DownloadReportIconButton
                 reportData={{
-                  location: 'Kigali, Rwanda',
-                  floodRisk: locationRisk?.floodRisk.score ?? 0,
-                  droughtRisk: locationRisk?.droughtRisk.score ?? 0,
-                  prediction: derivePrediction(
-                    locationRisk?.floodRisk.score ?? 0,
-                    locationRisk?.droughtRisk.score ?? 0
+                  location: 'Rwanda study point (−1.9403, 29.8739)',
+                  floodRisk: locationRisk?.floodRisk.details ? locationRisk.floodRisk.score : null,
+                  droughtRisk: locationRisk?.droughtRisk.details ? locationRisk.droughtRisk.score : null,
+                  assessment: summarizeAssessment(
+                    locationRisk?.floodRisk.details ? locationRisk.floodRisk.score : null,
+                    locationRisk?.droughtRisk.details ? locationRisk.droughtRisk.score : null
                   ),
                   timestamp: new Date().toISOString(),
                   timeRange: `Last ${timeRange} days`,
@@ -444,7 +453,6 @@ export default function InsightsPage() {
           </>
         )}
         </div>
-      </AuthGuard>
-    </div>
+    </>
   );
 }

@@ -272,7 +272,7 @@ export function ClimateChat({ agent = 'climateAnalyst', initialMessage }: Climat
       name: 'Flood Risk Assessor',
       icon: Bot,
       color: 'bg-red-500',
-      description: 'Specialist in flood forecasting and early warning',
+      description: 'Explains current flood indicators and experimental future risk estimates',
     },
     agriculturalAdvisor: {
       name: 'Agricultural Advisor',

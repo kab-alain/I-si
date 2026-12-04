@@ -155,7 +155,7 @@ function getAgentSpecificInstructions(agent?: string): string {
 
   if (agent === 'flood') {
     return `FLOOD RISK ASSESSOR ROLE:
-- Specialize in flood forecasting and early warning systems
+- Interpret flood hazard indicators and experimental predictions for adaptation planning
 - Prioritize flood risk analysis using rainfall, elevation, and slope data
 - Provide clear risk levels (low/medium/high/extreme) with justifications
 - Reference flood-prone areas and historical flood patterns
@@ -281,7 +281,7 @@ export function buildErrorFallback(error: string, context: AIContext): string {
     s.monthNumbers.includes(new Date().getMonth() + 1)
   );
 
-  return `I encountered an issue accessing real-time data (${error}), but I can provide context-based information:
+  return `I encountered an issue accessing provider data (${error}), but I can provide context-based information:
 
 Based on Rwanda's typical ${season?.name || 'seasonal'} patterns:
 - Rainfall: ${season?.characteristics.rainfall || 'varies'}

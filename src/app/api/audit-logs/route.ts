@@ -1,12 +1,15 @@
+import { authorize } from '@/lib/auth/session';
 import { NextResponse } from 'next/server';
 import { getAuditLogs } from '@/lib/db/audit-logs-db';
 import { saveAuditLog } from '@/lib/audit';
-import type { AuditAction } from '@/lib/types/audit-log';
+
 
 export async function GET(request: Request) {
   try {
+    const access = await authorize(request, ['admin']);
+    if (access.error) return access.error;
     const { searchParams } = new URL(request.url);
-    const limit = parseInt(searchParams.get('limit') || '200', 10);
+    const limit = Math.max(1, Math.min(200, Number(searchParams.get('limit')) || 200));
     const logs = await getAuditLogs(limit);
     return NextResponse.json({ logs });
   } catch (error: unknown) {
@@ -17,7 +20,10 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { user, action, details } = await request.json();
+    const access = await authorize(request);
+    if (access.error) return access.error;
+    const user = access.user.email;
+    const { action, details } = await request.json();
 
     if (!user || !action) {
       return NextResponse.json(
@@ -26,8 +32,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const validActions: AuditAction[] = ['login', 'alert_created', 'report_download'];
-    if (!validActions.includes(action)) {
+    if (action !== 'report_download' || (details != null && (typeof details !== 'string' || details.length > 500))) {
       return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
     }
 

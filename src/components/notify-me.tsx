@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuthStore } from '@/lib/store/auth-store';
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,7 @@ export function NotifyMe({ defaultCoordinates }: NotifyMeProps) {
   const [customCoordinates, setCustomCoordinates] = useState<{ lat: number; lon: number } | null>(null);
   const coordinates = customCoordinates || clickedCoordinates || defaultCoordinates || { lat: -1.9403, lon: 29.8739 }; // Rwanda center
 
-  const [email, setEmail] = useState('');
+  const email = useAuthStore(state => state.user?.email ?? '');
   const [locationName, setLocationName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -75,7 +76,7 @@ export function NotifyMe({ defaultCoordinates }: NotifyMeProps) {
       }
 
       setSuccess(true);
-      setEmail('');
+
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
@@ -98,10 +99,10 @@ export function NotifyMe({ defaultCoordinates }: NotifyMeProps) {
       <CardHeader>
         <div className="flex items-center space-x-2">
           <Bell className="h-5 w-5 text-primary" />
-          <CardTitle>Get Weather Alerts</CardTitle>
+          <CardTitle>Subscribe to environmental notifications</CardTitle>
         </div>
         <CardDescription>
-          Receive email notifications for extreme weather events in your area
+          Receive indicative environmental updates for your selected area.
         </CardDescription>
       </CardHeader>
 
@@ -174,7 +175,7 @@ export function NotifyMe({ defaultCoordinates }: NotifyMeProps) {
                   type="email"
                   placeholder="your.email@example.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  readOnly
                   className="pl-9"
                   required
                 />
@@ -254,7 +255,7 @@ export function NotifyMe({ defaultCoordinates }: NotifyMeProps) {
             </Button>
 
             <p className="text-xs text-muted-foreground text-center">
-              By subscribing, you agree to receive weather alerts via email. You can unsubscribe at any time.
+              By subscribing, you agree to receive environmental notifications by email. You can unsubscribe at any time.
             </p>
           </form>
         )}

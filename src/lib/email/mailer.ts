@@ -1,3 +1,4 @@
+import { escapeHtml } from '@/lib/utils/escape-html';
 /**
  * Email Service using Nodemailer
  *
@@ -19,7 +20,7 @@ function getAlertKindsString(preferences?: NotificationPreferences): string {
   if (events.heavyRain) kinds.push('Heavy Rain');
 
   if (kinds.length === 0) return 'None';
-  if (kinds.length === 6) return 'All Weather Alerts';
+  if (kinds.length === 6) return 'All Environmental Notifications';
   return kinds.join(', ');
 }
 
@@ -41,10 +42,10 @@ function getFrequencyLabel(frequency?: string): string {
 // Email configuration from environment variables
 const EMAIL_USER = process.env.EMAIL_USER; // Your Gmail address
 const EMAIL_APP_PASSWORD = process.env.EMAIL_APP_PASSWORD; // Google App-specific password
-const EMAIL_FROM_NAME = process.env.EMAIL_FROM_NAME || 'Rwanda Climate Risk Platform';
+const EMAIL_FROM_NAME = process.env.EMAIL_FROM_NAME || 'ISI App';
 
 // Create transporter
-let transporter: nodemailer.Transporter | null = null;
+let transporter: ReturnType<typeof nodemailer.createTransport> | null = null;
 
 function getTransporter() {
   if (!transporter) {
@@ -53,7 +54,7 @@ function getTransporter() {
     }
 
     transporter = nodemailer.createTransport({
-      service: 'gmail',
+      ...(process.env.SMTP_HOST ? { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 465), secure: process.env.SMTP_SECURE !== 'false', requireTLS: process.env.SMTP_SECURE === 'false' && !['localhost', '127.0.0.1'].includes(process.env.SMTP_HOST) } : { service: 'gmail' }),
       auth: {
         user: EMAIL_USER,
         pass: EMAIL_APP_PASSWORD,
@@ -85,8 +86,8 @@ export async function sendWeatherAlertEmail(
 
     console.log('[Email] Weather alert sent:', info.messageId);
     return true;
-  } catch (error) {
-    console.error('[Email] Failed to send weather alert:', error);
+  } catch {
+    console.error('[Email] Failed to send weather alert:');
     return false;
   }
 }
@@ -114,19 +115,19 @@ export async function sendVerificationEmail(
         <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
           <tr>
             <td style="padding: 4px 0; color: #666; width: 140px; font-weight: bold;">Location:</td>
-            <td style="padding: 4px 0; color: #333;">${locationStr}</td>
+            <td style="padding: 4px 0; color: #333;">${escapeHtml(locationStr)}</td>
           </tr>
           <tr>
             <td style="padding: 4px 0; color: #666; font-weight: bold;">Alert Types:</td>
-            <td style="padding: 4px 0; color: #333;">${alertKinds}</td>
+            <td style="padding: 4px 0; color: #333;">${escapeHtml(alertKinds ?? '')}</td>
           </tr>
           <tr>
             <td style="padding: 4px 0; color: #666; font-weight: bold;">Min Severity:</td>
-            <td style="padding: 4px 0; color: #333;">${minSeverity} and above</td>
+            <td style="padding: 4px 0; color: #333;">${escapeHtml(minSeverity ?? '')} and above</td>
           </tr>
           <tr>
             <td style="padding: 4px 0; color: #666; font-weight: bold;">Frequency:</td>
-            <td style="padding: 4px 0; color: #333;">${frequency}</td>
+            <td style="padding: 4px 0; color: #333;">${escapeHtml(frequency ?? '')}</td>
           </tr>
         </table>
       </div>
@@ -150,59 +151,59 @@ Subscription Details:
         </head>
         <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
-            <h1 style="color: white; margin: 0;">Rwanda Climate Risk Platform</h1>
-            <p style="color: rgba(255, 255, 255, 0.9); margin: 10px 0 0 0;">Weather Alert Notifications</p>
+            <h1 style="color: white; margin: 0;">ISI App</h1>
+            <p style="color: rgba(255, 255, 255, 0.9); margin: 10px 0 0 0;">Environmental Notification Notifications</p>
           </div>
 
           <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #ddd; border-top: none;">
             <h2 style="color: #333; margin-top: 0;">Verify Your Email Address</h2>
 
-            <p>Thank you for subscribing to weather alerts! To complete your subscription, please verify your email address by clicking the button below:</p>
+            <p>Thank you for subscribing to environmental notifications! To complete your subscription, please verify your email address by clicking the button below:</p>
 
             <div style="text-align: center; margin: 30px 0;">
-              <a href="${verificationLink}" style="background: #667eea; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">Verify Email</a>
+              <a href="${escapeHtml(verificationLink ?? '')}" style="background: #667eea; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">Verify Email</a>
             </div>
 
             ${subscriptionDetailsHtml}
 
             <p style="color: #666; font-size: 14px;">Or copy and paste this link into your browser:</p>
-            <p style="color: #667eea; font-size: 14px; word-break: break-all;">${verificationLink}</p>
+            <p style="color: #667eea; font-size: 14px; word-break: break-all;">${escapeHtml(verificationLink ?? '')}</p>
 
             <p style="color: #666; font-size: 14px; margin-top: 30px;">If you didn't request this, you can safely ignore this email.</p>
           </div>
 
           <div style="text-align: center; padding: 20px; color: #666; font-size: 12px;">
-            <p>© ${new Date().getFullYear()} Rwanda Climate Risk Platform. All rights reserved.</p>
+            <p>© ${new Date().getFullYear()} ISI App. All rights reserved.</p>
           </div>
         </body>
       </html>
     `;
 
     const text = `
-      Rwanda Climate Risk Platform - Verify Your Email
+      ISI App - Verify Your Email
 
-      Thank you for subscribing to weather alerts!
+      Thank you for subscribing to environmental notifications!
       ${subscriptionDetailsText}
       To complete your subscription, please verify your email address by visiting this link:
       ${verificationLink}
 
       If you didn't request this, you can safely ignore this email.
 
-      © ${new Date().getFullYear()} Rwanda Climate Risk Platform. All rights reserved.
+      © ${new Date().getFullYear()} ISI App. All rights reserved.
     `;
 
     const info = await transport.sendMail({
       from: `"${EMAIL_FROM_NAME}" <${EMAIL_USER}>`,
       to: email,
-      subject: 'Verify Your Email - Rwanda Climate Risk Platform',
+      subject: 'Verify Your Email - ISI App',
       text,
       html,
     });
 
     console.log('[Email] Verification email sent:', info.messageId);
     return true;
-  } catch (error) {
-    console.error('[Email] Failed to send verification email:', error);
+  } catch {
+    console.error('[Email] Failed to send verification email:');
     return false;
   }
 }
@@ -228,19 +229,19 @@ export async function sendWelcomeEmail(
         <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
           <tr>
             <td style="padding: 4px 0; color: #666; width: 140px; font-weight: bold;">Location:</td>
-            <td style="padding: 4px 0; color: #333;">${location}</td>
+            <td style="padding: 4px 0; color: #333;">${escapeHtml(location ?? '')}</td>
           </tr>
           <tr>
             <td style="padding: 4px 0; color: #666; font-weight: bold;">Alert Types:</td>
-            <td style="padding: 4px 0; color: #333;">${alertKinds}</td>
+            <td style="padding: 4px 0; color: #333;">${escapeHtml(alertKinds ?? '')}</td>
           </tr>
           <tr>
             <td style="padding: 4px 0; color: #666; font-weight: bold;">Min Severity:</td>
-            <td style="padding: 4px 0; color: #333;">${minSeverity} and above</td>
+            <td style="padding: 4px 0; color: #333;">${escapeHtml(minSeverity ?? '')} and above</td>
           </tr>
           <tr>
             <td style="padding: 4px 0; color: #666; font-weight: bold;">Frequency:</td>
-            <td style="padding: 4px 0; color: #333;">${frequency}</td>
+            <td style="padding: 4px 0; color: #333;">${escapeHtml(frequency ?? '')}</td>
           </tr>
         </table>
       </div>
@@ -260,7 +261,7 @@ Your Subscription Settings:
         <head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>Welcome to Weather Alerts</title>
+          <title>Welcome to Environmental Notifications</title>
         </head>
         <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
@@ -271,7 +272,7 @@ Your Subscription Settings:
           <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #ddd; border-top: none;">
             <h2 style="color: #333; margin-top: 0;">Email Verified Successfully!</h2>
 
-            <p>Great news! Your email has been verified and you're now subscribed to weather alerts for <strong>${location}</strong>.</p>
+            <p>Great news! Your email has been verified and you're now subscribed to environmental notifications for <strong>${escapeHtml(location ?? '')}</strong>.</p>
 
             ${subscriptionDetailsHtml}
 
@@ -288,22 +289,22 @@ Your Subscription Settings:
             <p>You can manage your notification preferences or unsubscribe at any time from the links in our alert emails.</p>
 
             <p style="margin-top: 30px;">Stay safe and informed!</p>
-            <p><strong>- Rwanda Climate Risk Platform Team</strong></p>
+            <p><strong>- ISI App Team</strong></p>
           </div>
 
           <div style="text-align: center; padding: 20px; color: #666; font-size: 12px;">
-            <p>© ${new Date().getFullYear()} Rwanda Climate Risk Platform. All rights reserved.</p>
+            <p>© ${new Date().getFullYear()} ISI App. All rights reserved.</p>
           </div>
         </body>
       </html>
     `;
 
     const text = `
-      Welcome to Rwanda Climate Risk Platform!
+      Welcome to ISI App!
 
       Email Verified Successfully!
 
-      Great news! Your email has been verified and you're now subscribed to weather alerts for ${location}.
+      Great news! Your email has been verified and you're now subscribed to environmental notifications for ${location}.
       ${subscriptionDetailsText}
       What to Expect:
       - Timely alerts for extreme weather events
@@ -314,23 +315,23 @@ Your Subscription Settings:
       You can manage your notification preferences or unsubscribe at any time from the links in our alert emails.
 
       Stay safe and informed!
-      - Rwanda Climate Risk Platform Team
+      - ISI App Team
 
-      © ${new Date().getFullYear()} Rwanda Climate Risk Platform. All rights reserved.
+      © ${new Date().getFullYear()} ISI App. All rights reserved.
     `;
 
     const info = await transport.sendMail({
       from: `"${EMAIL_FROM_NAME}" <${EMAIL_USER}>`,
       to: email,
-      subject: 'Welcome to Weather Alerts! 🎉',
+      subject: 'Welcome to Environmental Notifications! 🎉',
       text,
       html,
     });
 
     console.log('[Email] Welcome email sent:', info.messageId);
     return true;
-  } catch (error) {
-    console.error('[Email] Failed to send welcome email:', error);
+  } catch {
+    console.error('[Email] Failed to send welcome email:');
     return false;
   }
 }
@@ -354,13 +355,13 @@ export async function sendOTPEmail(
       </head>
       <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
         <div style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
-          <h1 style="color: white; margin: 0;">Rwanda Climate Risk Platform</h1>
+          <h1 style="color: white; margin: 0;">ISI App</h1>
           <p style="color: rgba(255, 255, 255, 0.9); margin: 10px 0 0 0;">Secure Role-Based Authentication</p>
         </div>
 
         <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #ddd; border-top: none;">
           <h2 style="color: #333; margin-top: 0;">Your Verification Code</h2>
-          <p>You requested a one-time verification code to log in as an <strong>${displayRole}</strong>.</p>
+          <p>You requested a one-time verification code to log in as an <strong>${escapeHtml(displayRole ?? '')}</strong>.</p>
           <p>Please enter the following 6-digit OTP code in the application to complete your login:</p>
 
           <div style="text-align: center; margin: 30px 0;">
@@ -374,47 +375,41 @@ export async function sendOTPEmail(
         </div>
 
         <div style="text-align: center; padding: 20px; color: #666; font-size: 12px;">
-          <p>© ${new Date().getFullYear()} Rwanda Climate Risk Platform. All rights reserved.</p>
+          <p>© ${new Date().getFullYear()} ISI App. All rights reserved.</p>
         </div>
       </body>
     </html>
   `;
 
   const text = `
-    Rwanda Climate Risk Platform - Login OTP Code
-    
+    ISI App - Login OTP Code
+
     You requested a one-time verification code to log in as an ${displayRole}.
-    
+
     Your verification code is: ${otp}
-    
+
     This code is only valid for 5 minutes and can only be used once.
-    
+
     If you did not initiate this request, you can safely ignore this email.
-    
-    © ${new Date().getFullYear()} Rwanda Climate Risk Platform. All rights reserved.
+
+    © ${new Date().getFullYear()} ISI App. All rights reserved.
   `;
 
   try {
     const transport = getTransporter();
-    const info = await transport.sendMail({
+    await transport.sendMail({
       from: `"${EMAIL_FROM_NAME}" <${EMAIL_USER}>`,
       to: email,
-      subject: `${otp} is your verification code for Rwanda Climate Risk Platform`,
+      subject: `${otp} is your verification code for ISI App`,
       text,
       html,
     });
 
-    console.log('[Email] OTP sent to:', email, 'MessageID:', info.messageId);
+
     return true;
-  } catch (error) {
-    console.error('[Email] Failed to send OTP email:', error);
-    console.log('\n=========================================');
-    console.log(`[MOCK EMAIL SERVICE] (Set EMAIL_USER & EMAIL_APP_PASSWORD in .env.local for real emails)`);
-    console.log(`To: ${email}`);
-    console.log(`Role: ${displayRole}`);
-    console.log(`Verification Code (OTP): ${otp}`);
-    console.log('=========================================\n');
-    return true;
+  } catch {
+    console.error('[Email] Verification delivery failed');
+    return false;
   }
 }
 
@@ -432,7 +427,7 @@ export async function sendRiskAlertEmail(
   }
 ): Promise<boolean> {
   if (!EMAIL_USER || !EMAIL_APP_PASSWORD) {
-    console.log(`[Email] Risk alert (mock): ${alert.type} ${alert.score}% → ${email}`);
+
     return false;
   }
 
@@ -450,19 +445,19 @@ export async function sendRiskAlertEmail(
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background: ${alert.severity === 'critical' ? '#dc2626' : '#f59e0b'}; color: white; padding: 20px; border-radius: 8px 8px 0 0;">
-            <h2 style="margin: 0;">Early Warning: ${alert.type} Risk</h2>
+            <h2 style="margin: 0;">Environmental notification: ${alert.type} Risk</h2>
           </div>
           <div style="padding: 20px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px;">
-            <p>${alert.message}</p>
-            <p><strong>Location:</strong> ${locationStr}</p>
+            <p>${escapeHtml(alert.message)}</p>
+            <p><strong>Location:</strong> ${escapeHtml(locationStr)}</p>
             <p><strong>Risk Score:</strong> ${alert.score}%</p>
           </div>
         </div>
       `,
     });
     return true;
-  } catch (error) {
-    console.error('[Email] Failed to send risk alert:', error);
+  } catch {
+    console.error('[Email] Failed to send risk alert:');
     return false;
   }
 }
@@ -476,8 +471,8 @@ export async function verifyEmailConfig(): Promise<boolean> {
     await transport.verify();
     console.log('[Email] Configuration verified successfully');
     return true;
-  } catch (error) {
-    console.error('[Email] Configuration verification failed:', error);
+  } catch {
+    console.error('[Email] Configuration verification failed:');
     return false;
   }
 }

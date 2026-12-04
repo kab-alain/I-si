@@ -1,3 +1,5 @@
+import { escapeHtml } from '@/lib/utils/escape-html';
+
 /**
  * Climate Risk Report Export — CSV and PDF (no external dependencies).
  */
@@ -11,17 +13,27 @@ export interface AlertRow {
 
 export interface ReportData {
   location: string;
-  floodRisk: number; // 0-100
-  droughtRisk: number; // 0-100
-  prediction: string;
+  floodRisk: number | null; // 0-100
+  droughtRisk: number | null; // 0-100
+  assessment: string;
   timestamp: string;
   timeRange?: string;          // e.g. "Last 30 days"
   alerts?: AlertRow[];         // detailed alert rows
 }
 
-function formatScore(score: number): string {
-  const percent = score <= 1 ? score * 100 : score;
-  return `${percent.toFixed(1)}%`;
+function asPercent(score: number | null): number | null {
+  if (score === null || !Number.isFinite(score)) return null;
+  return score <= 1 ? score * 100 : score;
+}
+
+function formatScore(score: number | null): string {
+  const value = asPercent(score);
+  return value === null ? 'Unavailable' : value.toFixed(1) + ' / 100';
+}
+
+function csvCell(value: string): string {
+  const safe = /^[\s]*[=+@-]/.test(value) ? "'" + value : value;
+  return '"' + safe.replaceAll('"', '""') + '"';
 }
 
 function severityColor(severity: string): string {
@@ -42,8 +54,8 @@ function severityBg(severity: string): string {
   }
 }
 
-function riskColor(score: number): string {
-  const pct = score <= 1 ? score * 100 : score;
+function riskColor(pct: number | null): string {
+  if (pct === null) return '#64748b';
   if (pct >= 75) return '#dc2626';
   if (pct >= 50) return '#ea580c';
   if (pct >= 25) return '#d97706';
@@ -57,27 +69,13 @@ export function exportReportCSV(data: ReportData): void {
   const lines: string[] = [];
 
   // Summary section
-  lines.push(['Location', 'Time Range', 'Flood Risk', 'Drought Risk', 'Prediction', 'Generated At'].join(','));
-  lines.push([
-    `"${data.location.replace(/"/g, '""')}"`,
-    `"${data.timeRange ?? 'N/A'}"`,
-    formatScore(data.floodRisk),
-    formatScore(data.droughtRisk),
-    `"${data.prediction.replace(/"/g, '""')}"`,
-    data.timestamp,
-  ].join(','));
-
-  // Alerts section
-  if (data.alerts && data.alerts.length > 0) {
-    lines.push('');
-    lines.push('Alert Kind,Severity,Date,Description');
+  lines.push(['Location', 'Time range', 'Current flood indicator', 'Current drought indicator', 'Assessment summary', 'Future prediction', 'Generated at'].join(','));
+  lines.push([data.location, data.timeRange ?? 'Unavailable', formatScore(data.floodRisk),
+    formatScore(data.droughtRisk), data.assessment, 'No future result attached', data.timestamp].map(csvCell).join(','));
+  if (data.alerts?.length) {
+    lines.push('', 'Environmental indicator,Severity,Date,Description');
     for (const alert of data.alerts) {
-      lines.push([
-        `"${alert.kind.replace(/"/g, '""')}"`,
-        alert.severity,
-        alert.date,
-        `"${(alert.description ?? '').replace(/"/g, '""')}"`,
-      ].join(','));
+      lines.push([alert.kind, alert.severity, alert.date, alert.description ?? ''].map(csvCell).join(','));
     }
   }
 
@@ -91,8 +89,8 @@ export function exportReportCSV(data: ReportData): void {
  * Uses an HTML page opened in a new window and window.print() for PDF output.
  */
 export function exportReportPDF(data: ReportData): void {
-  const floodPct  = data.floodRisk  <= 1 ? data.floodRisk  * 100 : data.floodRisk;
-  const droughtPct = data.droughtRisk <= 1 ? data.droughtRisk * 100 : data.droughtRisk;
+  const floodPct = asPercent(data.floodRisk);
+  const droughtPct = asPercent(data.droughtRisk);
 
   const alertsHtml = (data.alerts && data.alerts.length > 0)
     ? `
@@ -111,14 +109,14 @@ export function exportReportPDF(data: ReportData): void {
           ${data.alerts.map((a, i) => `
             <tr>
               <td class="center">${i + 1}</td>
-              <td><strong>${a.kind}</strong></td>
+              <td><strong>${escapeHtml(a.kind)}</strong></td>
               <td class="center">
                 <span class="badge" style="background:${severityBg(a.severity)};color:${severityColor(a.severity)};">
-                  ${a.severity.charAt(0).toUpperCase() + a.severity.slice(1)}
+                  ${escapeHtml(a.severity)}
                 </span>
               </td>
-              <td class="center mono">${a.date}</td>
-              <td>${a.description ?? '—'}</td>
+              <td class="center mono">${escapeHtml(a.date)}</td>
+              <td>${escapeHtml(a.description ?? '—')}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -130,7 +128,7 @@ export function exportReportPDF(data: ReportData): void {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Climate Risk Report — ${data.location}</title>
+  <title>Climate Risk Report — ${escapeHtml(data.location)}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -323,7 +321,7 @@ export function exportReportPDF(data: ReportData): void {
   <div class="header">
     <div class="header-left">
       <h1>🌍 Climate Risk Report</h1>
-      <div class="subtitle">Rwanda Climate Risk Intelligence Platform (I-si)</div>
+      <div class="subtitle">Climate Risk Prediction and Visualization Platform (ISI App)</div>
     </div>
     <div class="header-right">
       <div><strong>Generated:</strong> ${new Date(data.timestamp).toLocaleString()}</div>
@@ -335,11 +333,11 @@ export function exportReportPDF(data: ReportData): void {
   <div class="meta-grid">
     <div class="meta-card">
       <label>📍 Location</label>
-      <div class="value">${data.location}</div>
+      <div class="value">${escapeHtml(data.location)}</div>
     </div>
     <div class="meta-card">
       <label>📅 Time Range</label>
-      <div class="value">${data.timeRange ?? 'Current'}</div>
+      <div class="value">${escapeHtml(data.timeRange ?? 'Current')}</div>
     </div>
     <div class="meta-card">
       <label>⚠️ Total Alerts</label>
@@ -353,26 +351,26 @@ export function exportReportPDF(data: ReportData): void {
       <label>🌊 Flood Risk</label>
       <div class="risk-row">
         <div class="risk-bar-bg">
-          <div class="risk-bar-fill" style="width:${floodPct}%;background:${riskColor(floodPct)};"></div>
+          <div class="risk-bar-fill" style="width:${floodPct ?? 0}%;background:${riskColor(floodPct)};"></div>
         </div>
-        <span class="risk-pct" style="color:${riskColor(floodPct)};">${floodPct.toFixed(1)}%</span>
+        <span class="risk-pct" style="color:${riskColor(floodPct)};">${formatScore(data.floodRisk)}</span>
       </div>
     </div>
     <div class="risk-card">
       <label>🏜️ Drought Risk</label>
       <div class="risk-row">
         <div class="risk-bar-bg">
-          <div class="risk-bar-fill" style="width:${droughtPct}%;background:${riskColor(droughtPct)};"></div>
+          <div class="risk-bar-fill" style="width:${droughtPct ?? 0}%;background:${riskColor(droughtPct)};"></div>
         </div>
-        <span class="risk-pct" style="color:${riskColor(droughtPct)};">${droughtPct.toFixed(1)}%</span>
+        <span class="risk-pct" style="color:${riskColor(droughtPct)};">${formatScore(data.droughtRisk)}</span>
       </div>
     </div>
   </div>
 
   <!-- Prediction -->
   <div class="prediction-box">
-    <label>🔮 Prediction</label>
-    <p>${data.prediction}</p>
+    <label>Current hazard assessment</label>
+    <p>${escapeHtml(data.assessment)}</p><p>Future prediction: no future result is attached to this assessment.</p>
   </div>
 
   <!-- Alert Events Table -->
@@ -380,7 +378,7 @@ export function exportReportPDF(data: ReportData): void {
 
   <!-- Footer -->
   <div class="footer">
-    <span>© ${new Date().getFullYear()} Rwanda Climate Risk Platform. Confidential.</span>
+    <span>© ${new Date().getFullYear()} Climate Risk Prediction and Visualization Platform · REMA case study.</span>
     <span>I-si | Generated: ${new Date(data.timestamp).toLocaleDateString()}</span>
   </div>
 
@@ -412,27 +410,7 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-/**
- * Derive a simple prediction string from risk scores.
- */
-export function derivePrediction(floodRisk: number, droughtRisk: number): string {
-  const flood = floodRisk <= 1 ? floodRisk * 100 : floodRisk;
-  const drought = droughtRisk <= 1 ? droughtRisk * 100 : droughtRisk;
-
-  if (flood > 80 && drought > 75) {
-    return 'Compound risk: elevated flood and drought conditions. Monitor closely.';
-  }
-  if (flood > 80) {
-    return 'Flood risk elevated. Increased likelihood of flooding within 7 days.';
-  }
-  if (drought > 75) {
-    return 'Drought conditions worsening. Water stress expected to increase.';
-  }
-  if (flood > 50) {
-    return 'Moderate flood risk. Watch rainfall trends over the next week.';
-  }
-  if (drought > 50) {
-    return 'Moderate drought risk. Consider water conservation measures.';
-  }
-  return 'Conditions stable. No significant climate risk predicted in the near term.';
+export function summarizeAssessment(floodRisk: number | null, droughtRisk: number | null): string {
+  return 'Current flood indicator: ' + formatScore(floodRisk) + '. Current drought indicator: ' +
+    formatScore(droughtRisk) + '. Screening scores can include prototype fallback inputs.';
 }

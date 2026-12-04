@@ -7,7 +7,10 @@ export async function POST(request: Request) {
   try {
     const { email, name, role, password, organization } = await request.json();
 
-    if (!email || !name || !role || !password) {
+    if (typeof email !== 'string' || email.length > 255 || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email.trim()) ||
+        typeof name !== 'string' || !name.trim() || name.length > 255 || !role ||
+        typeof password !== 'string' || !password || password.length > 1024 ||
+        (organization != null && (typeof organization !== 'string' || organization.length > 255))) {
       return NextResponse.json(
         { error: 'Email, name, password, and role are required fields' },
         { status: 400 }
@@ -57,10 +60,10 @@ export async function POST(request: Request) {
       { message, user: newUser, requiresApproval: role === 'analyst' },
       { status: 201 }
     );
-  } catch (error: unknown) {
-    console.error('[API Auth Signup] Error:', error);
+  } catch {
+    console.error('[API Auth Signup] Registration failed');
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal Server Error' },
+      { error: 'Registration unavailable' },
       { status: 500 }
     );
   }

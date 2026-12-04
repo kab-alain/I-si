@@ -155,7 +155,7 @@ export function SatelliteAnalytics() {
           {!clickedCoordinates && (
             <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800">
               <p className="text-sm text-blue-800 dark:text-blue-200">
-                <strong>Tip:</strong> Click on the map to analyze satellite data for a specific location.
+                <strong>Prototype data:</strong> These numeric series are simulated. Use provider imagery layers to inspect available observations.
               </p>
             </div>
           )}

@@ -15,7 +15,7 @@ interface AuthGuardProps {
 }
 
 export function AuthGuard({ children, allowedRoles }: AuthGuardProps) {
-  const { user, isAuthenticated, setAuthModalOpen, setAuthModalTab } = useAuthStore();
+  const { user, isAuthenticated, checked, setAuthModalOpen, setAuthModalTab } = useAuthStore();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
 
@@ -23,7 +23,7 @@ export function AuthGuard({ children, allowedRoles }: AuthGuardProps) {
     setMounted(true);
   }, []);
 
-  if (!mounted) {
+  if (!mounted || !checked) {
     return (
       <div className="min-h-[60vh] bg-background flex flex-col items-center justify-center p-4">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>

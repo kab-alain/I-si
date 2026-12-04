@@ -1,5 +1,6 @@
+import { escapeHtml } from '@/lib/utils/escape-html';
 /**
- * Email Templates for Weather Alerts
+ * Email Templates for Environmental Notifications
  *
  * Generates HTML and text email content
  */
@@ -66,7 +67,7 @@ export function generateWeatherAlertEmail(
   const locationStr = subscription.location || `${subscription.coordinates.lat.toFixed(2)}°, ${subscription.coordinates.lon.toFixed(2)}°`;
 
   // Email subject
-  const subject = `${severityIcon} Weather Alert: ${alerts.length} ${highestSeverity.toUpperCase()} event${alerts.length > 1 ? 's' : ''} in ${locationStr}`;
+  const subject = `${severityIcon} Environmental Notification: ${alerts.length} ${highestSeverity.toUpperCase()} event${alerts.length > 1 ? 's' : ''} in ${locationStr}`;
 
   // HTML email
   const html = `
@@ -75,13 +76,13 @@ export function generateWeatherAlertEmail(
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Weather Alert</title>
+        <title>Environmental Notification</title>
       </head>
       <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background: #f5f5f5;">
         <!-- Header -->
         <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
-          <h1 style="color: white; margin: 0; font-size: 24px;">${severityIcon} Weather Alert</h1>
-          <p style="color: rgba(255, 255, 255, 0.9); margin: 10px 0 0 0; font-size: 16px;">${locationStr}</p>
+          <h1 style="color: white; margin: 0; font-size: 24px;">${severityIcon} Environmental Notification</h1>
+          <p style="color: rgba(255, 255, 255, 0.9); margin: 10px 0 0 0; font-size: 16px;">${escapeHtml(locationStr)}</p>
         </div>
 
         <!-- Alert Badge -->
@@ -92,7 +93,7 @@ export function generateWeatherAlertEmail(
         <!-- Main Content -->
         <div style="background: white; padding: 30px; border-radius: 0 0 10px 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
           <p style="margin-top: 0; font-size: 16px; color: #555;">
-            We've detected <strong>${alerts.length}</strong> active weather alert${alerts.length > 1 ? 's' : ''} for your location. Please review the details below and take necessary precautions.
+            We've detected <strong>${alerts.length}</strong> active weather alert${alerts.length > 1 ? 's' : ''} for your location. Please review the details below and compare them with local observations.
           </p>
 
           <!-- Alerts -->
@@ -102,7 +103,7 @@ export function generateWeatherAlertEmail(
             <div style="background: #f9f9f9; padding: 20px; border-radius: 8px; border-left: 4px solid ${getSeverityColor(alert.severity)}; margin: ${index > 0 ? '20px 0 0 0' : '20px 0 0 0'};">
               <div style="display: flex; align-items: center; margin-bottom: 10px;">
                 <span style="font-size: 24px; margin-right: 10px;">${getEventIcon(alert.type)}</span>
-                <h3 style="margin: 0; color: #333; font-size: 18px;">${alert.event}</h3>
+                <h3 style="margin: 0; color: #333; font-size: 18px;">${escapeHtml(alert.event)}</h3>
               </div>
 
               <div style="display: inline-block; background: ${getSeverityColor(alert.severity)}; color: white; padding: 4px 12px; border-radius: 4px; font-size: 12px; font-weight: bold; text-transform: uppercase; margin-bottom: 12px;">
@@ -110,7 +111,7 @@ export function generateWeatherAlertEmail(
               </div>
 
               <p style="margin: 12px 0; color: #555; font-size: 14px; line-height: 1.6;">
-                ${alert.description}
+                ${escapeHtml(alert.description)}
               </p>
 
               ${
@@ -143,7 +144,7 @@ export function generateWeatherAlertEmail(
               <div style="margin-top: 15px;">
                 <strong style="color: #333; font-size: 14px;">⚡ Recommendations:</strong>
                 <ul style="margin: 8px 0 0 0; padding-left: 20px; color: #555; font-size: 14px;">
-                  ${alert.recommendations.map((rec) => `<li style="margin: 5px 0;">${rec}</li>`).join('')}
+                  ${alert.recommendations.map((rec) => `<li style="margin: 5px 0;">${escapeHtml(rec)}</li>`).join('')}
                 </ul>
               </div>
               `
@@ -156,7 +157,7 @@ export function generateWeatherAlertEmail(
 
           <!-- Call to Action -->
           <div style="background: #eff6ff; padding: 20px; border-radius: 8px; margin-top: 30px; text-align: center;">
-            <p style="margin: 0 0 15px 0; color: #1e40af; font-weight: bold;">Stay informed with real-time updates</p>
+            <p style="margin: 0 0 15px 0; color: #1e40af; font-weight: bold;">Review available environmental indicators</p>
             <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://your-app-url.com'}" style="background: #667eea; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold; font-size: 14px;">
               View Full Dashboard
             </a>
@@ -165,7 +166,7 @@ export function generateWeatherAlertEmail(
           <!-- Tips -->
           <div style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; margin-top: 20px; border-radius: 4px;">
             <p style="margin: 0; font-size: 13px; color: #92400e;">
-              <strong>💡 Safety Tip:</strong> Stay tuned to local authorities for official warnings and evacuation orders. Have an emergency kit ready with water, food, flashlight, and first aid supplies.
+              <strong>💡 Safety Tip:</strong> Stay tuned to local authorities for official warnings and evacuation orders. Use ISI information for environmental awareness and planning.
             </p>
           </div>
         </div>
@@ -173,11 +174,11 @@ export function generateWeatherAlertEmail(
         <!-- Footer -->
         <div style="text-align: center; padding: 20px; color: #666; font-size: 12px;">
           <p style="margin: 0 0 10px 0;">
-            You're receiving this because you subscribed to weather alerts for ${locationStr}
+            You're receiving this because you subscribed to environmental notifications for ${escapeHtml(locationStr)}
           </p>
           <p style="margin: 0;">
-            <a href="${unsubscribeUrl}" style="color: #667eea; text-decoration: none;">Manage Preferences</a> |
-            <a href="${unsubscribeUrl}" style="color: #667eea; text-decoration: none;">Unsubscribe</a>
+            <a href="${escapeHtml(unsubscribeUrl)}" style="color: #667eea; text-decoration: none;">Manage Preferences</a> |
+            <a href="${escapeHtml(unsubscribeUrl)}" style="color: #667eea; text-decoration: none;">Unsubscribe</a>
           </p>
           <p style="margin: 15px 0 0 0; color: #999;">
             © ${new Date().getFullYear()} Rwanda Climate Risk Platform. All rights reserved.
@@ -189,7 +190,7 @@ export function generateWeatherAlertEmail(
 
   // Plain text email
   const text = `
-WEATHER ALERT ${severityIcon}
+ENVIRONMENTAL NOTIFICATION ${severityIcon}
 ${locationStr}
 
 ${highestSeverity.toUpperCase()} SEVERITY ALERT
@@ -219,13 +220,13 @@ ${alert.recommendations.map((rec) => `• ${rec}`).join('\n')}`
   )
   .join('\n---\n')}
 
-SAFETY TIP: Stay tuned to local authorities for official warnings and evacuation orders. Have an emergency kit ready with water, food, flashlight, and first aid supplies.
+SAFETY TIP: Stay tuned to local authorities for official warnings and evacuation orders. Use ISI information for environmental awareness and planning.
 
 ---
 
 View full dashboard: ${process.env.NEXT_PUBLIC_APP_URL || 'https://your-app-url.com'}
 
-You're receiving this because you subscribed to weather alerts for ${locationStr}.
+You're receiving this because you subscribed to environmental notifications for ${locationStr}.
 
 Manage preferences or unsubscribe: ${unsubscribeUrl}
 
@@ -246,7 +247,7 @@ export function generateWeatherDigestEmail(
 ): { subject: string; html: string; text: string } {
   const locationStr = subscription.location || `${subscription.coordinates.lat.toFixed(2)}°, ${subscription.coordinates.lon.toFixed(2)}°`;
 
-  const subject = `${period === 'daily' } Your ${period.charAt(0).toUpperCase() + period.slice(1)} Weather Digest - ${locationStr}`;
+  const subject = `Your ${period.charAt(0).toUpperCase() + period.slice(1)} Environmental Digest - ${locationStr}`;
 
   if (alerts.length === 0) {
     // No alerts - send "all clear" email
@@ -259,23 +260,23 @@ export function generateWeatherDigestEmail(
         </head>
         <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
-            <h1 style="color: white; margin: 0;">All Clear!</h1>
-            <p style="color: rgba(255, 255, 255, 0.9); margin: 10px 0 0 0;">${locationStr}</p>
+            <h1 style="color: white; margin: 0;">No qualifying indicators</h1>
+            <p style="color: rgba(255, 255, 255, 0.9); margin: 10px 0 0 0;">${escapeHtml(locationStr)}</p>
           </div>
 
           <div style="background: white; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #ddd; border-top: none;">
-            <p>Good news! No extreme weather alerts for your location in the past ${period === 'daily' ? '24 hours' : '7 days'}.</p>
-            <p>We'll continue monitoring and notify you if any severe weather conditions develop.</p>
+            <p>No qualifying indicators were recorded for your location in the past ${period === 'daily' ? '24 hours' : '7 days'}.</p>
+            <p>Missing or delayed source data can affect this summary. Consult official information for local conditions.</p>
           </div>
 
           <div style="text-align: center; padding: 20px; color: #666; font-size: 12px;">
-            <a href="${unsubscribeUrl}" style="color: #667eea;">Manage Preferences</a>
+            <a href="${escapeHtml(unsubscribeUrl)}" style="color: #667eea;">Manage Preferences</a>
           </div>
         </body>
       </html>
     `;
 
-    const text = `All Clear! \n\nNo extreme weather alerts for ${locationStr} in the past ${period === 'daily' ? '24 hours' : '7 days'}.\n\nManage preferences: ${unsubscribeUrl}`;
+    const text = `No qualifying indicators \n\nNo qualifying indicators recorded for ${locationStr} in the past ${period === 'daily' ? '24 hours' : '7 days'}.\n\nManage preferences: ${unsubscribeUrl}`;
 
     return { subject, html, text };
   }

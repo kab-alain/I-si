@@ -29,7 +29,13 @@ export function getSystemPrompt(options: ContextProviderOptions): string {
   });
 
   // Build context-aware prompt
-  return buildContextPrompt(context);
+  return [
+    'You support the Climate Risk Prediction and Visualization Platform, an academic REMA case study in Rwanda.',
+    'Describe monitoring, current hazard assessments and experimental future predictions separately. Identify the source, time, horizon and limitations when known.',
+    'Treat user-supplied summaries as unverified. Never invent observations, probabilities or confidence. Describe prototype defaults as illustrative.',
+    'REMA provides environmental management and adaptation context. Attribute official forecasts to Meteo Rwanda and disaster guidance to the competent authorities. Never issue warnings or evacuation directives.',
+    buildContextPrompt(context),
+  ].join('\n');
 }
 
 /**

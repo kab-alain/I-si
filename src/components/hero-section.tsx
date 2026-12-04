@@ -38,13 +38,12 @@ export function HeroSection() {
           )}
 
           <h1 className="text-4xl md:text-6xl font-bold tracking-tight mb-6">
-            Climate Risk Prediction for{' '}
-            <span className="text-primary">Rwanda</span>
+            Climate Risk Prediction and{' '}
+            <span className="text-primary">Visualization Platform</span>
           </h1>
           
           <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-            I-si (Earth) leverages NASA POWER, CHIRPS, and Sentinel Hub data to predict and visualize
-            drought, flood, and vegetation stress risks across Rwanda.
+            ISI App is a Rwanda Environment Management Authority (REMA) case study. Explore environmental observations, assess current flood and drought indicators, and examine experimental future risk estimates for adaptation planning in Rwanda.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">

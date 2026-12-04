@@ -704,7 +704,7 @@ export function ClimateRiskPopup({ coordinates, onClose, timeRange = '30d' }: Cl
               className="w-full text-xs font-semibold flex items-center justify-center gap-2 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:opacity-95 shadow-md"
             >
               <CalendarDays className="h-4 w-4" />
-              <span>Inspect 30-Day Climate Prediction Timeline</span>
+              <span>Inspect experimental 30-day risk timeline</span>
             </Button>
           </TabsContent>
 
@@ -719,7 +719,7 @@ export function ClimateRiskPopup({ coordinates, onClose, timeRange = '30d' }: Cl
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-primary flex items-center gap-1.5">
                       <Clock className="h-3.5 w-3.5" />
-                      30-Day Forward Forecast
+                      Experimental 30-day risk prediction
                     </span>
                     <Badge className={`text-[10px] uppercase font-bold ${getRiskBadgeColor(prediction30d.overallAssessment.overallRiskLevel)}`}>
                       {prediction30d.overallAssessment.overallRiskLevel} risk
@@ -729,7 +729,7 @@ export function ClimateRiskPopup({ coordinates, onClose, timeRange = '30d' }: Cl
                     {prediction30d.overallAssessment.headline}
                   </h4>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    {prediction30d.overallAssessment.detailedNarrative}
+                    This prototype can construct missing weather histories. Its weekly estimates are illustrative and do not establish event probabilities.
                   </p>
 
                   <div className="grid grid-cols-3 gap-2 pt-2 border-t text-center font-mono">
@@ -758,10 +758,10 @@ export function ClimateRiskPopup({ coordinates, onClose, timeRange = '30d' }: Cl
                 <div className="p-2.5 rounded-lg bg-muted/40 border text-xs space-y-1">
                   <div className="flex items-center justify-between text-muted-foreground">
                     <span className="font-semibold text-foreground">Past Days Trend Basis:</span>
-                    <span className="font-mono text-[10px]">Confidence: {(prediction30d.overallAssessment.confidenceScore * 100).toFixed(0)}%</span>
+                    <span className="text-[10px]">Predictive skill unverified</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    Detected past 7-day rainfall: <strong className="text-foreground">{prediction30d.pastDaysDetections.observed7dRainfallMm} mm</strong> ({prediction30d.pastDaysDetections.recentIntensityRate} mm/day),
+                    Seven-day rainfall input (may include fallback values): <strong className="text-foreground">{prediction30d.pastDaysDetections.observed7dRainfallMm} mm</strong> ({prediction30d.pastDaysDetections.recentIntensityRate} mm/day),
                     rainfall trajectory is <strong className="text-foreground capitalize">{prediction30d.pastDaysDetections.observedRainfallTrend}</strong>,
                     temperature trend is <strong className="text-foreground capitalize">{prediction30d.pastDaysDetections.observedTempTrend}</strong>.
                   </p>
@@ -770,7 +770,7 @@ export function ClimateRiskPopup({ coordinates, onClose, timeRange = '30d' }: Cl
                 {/* 4-Week Progressive Timeline */}
                 <div className="space-y-2.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                    Weekly Risk & Condition Progression
+                    Illustrative weekly hazard estimates
                   </span>
 
                   {prediction30d.weeklyTimeline.map((week, idx) => (
@@ -785,14 +785,10 @@ export function ClimateRiskPopup({ coordinates, onClose, timeRange = '30d' }: Cl
                         </Badge>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 text-[11px] text-muted-foreground font-mono">
+                      <div className="grid grid-cols-2 gap-2 text-[11px] text-muted-foreground font-mono">
                         <div>
                           <span>Rain: </span>
                           <strong className="text-foreground">{week.expectedRainfallMm} mm</strong>
-                        </div>
-                        <div>
-                          <span>Prob: </span>
-                          <strong className="text-foreground">{week.rainfallProbability}%</strong>
                         </div>
                         <div>
                           <span>Temp: </span>
@@ -803,8 +799,8 @@ export function ClimateRiskPopup({ coordinates, onClose, timeRange = '30d' }: Cl
                       {/* Flood vs Drought Probability bars */}
                       <div className="space-y-1 pt-1">
                         <div className="flex justify-between text-[10px]">
-                          <span className="text-blue-500 font-medium">Flood Risk: {week.floodRiskPct}%</span>
-                          <span className="text-amber-500 font-medium">Drought Stress: {week.droughtRiskPct}%</span>
+                          <span className="text-blue-500 font-medium">Flood indicator: {week.floodRiskPct}/100</span>
+                          <span className="text-amber-500 font-medium">Drought indicator: {week.droughtRiskPct}/100</span>
                         </div>
                         <div className="grid grid-cols-2 gap-1.5 h-1.5">
                           <Progress value={week.floodRiskPct} className="h-1.5 bg-blue-950 [&>div]:bg-blue-500" />

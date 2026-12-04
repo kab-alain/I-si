@@ -10,7 +10,6 @@ import { srtmAPI } from '@/lib/api/srtm';
 interface RiskPrediction {
   location: string;
   riskLevel: 'low' | 'medium' | 'high' | 'extreme';
-  confidence: number;
   factors: string[];
   recommendation: string;
   trend: 'increasing' | 'stable' | 'decreasing';
@@ -88,7 +87,7 @@ export function AIRiskPredictor() {
         riskScore >= 5 ? 'extreme' : riskScore >= 3 ? 'high' : riskScore >= 1 ? 'medium' : 'low';
 
       const recommendations = {
-        extreme: 'Immediate action required! Monitor conditions closely and prepare emergency plans.',
+        extreme: 'Review contributing indicators and check the latest authoritative information.',
         high: 'Increased monitoring recommended. Consider preventive measures.',
         medium: 'Normal monitoring. Stay informed about weather changes.',
         low: 'Conditions are favorable. Maintain regular monitoring.',
@@ -97,7 +96,6 @@ export function AIRiskPredictor() {
       setPrediction({
         location: 'Kigali, Rwanda',
         riskLevel,
-        confidence: 85 + Math.random() * 10,
         factors: factors.length > 0 ? factors : ['No significant risk factors detected'],
         recommendation: recommendations[riskLevel],
         trend: tempTrend,
@@ -139,6 +137,8 @@ export function AIRiskPredictor() {
   return (
     <Card className="overflow-hidden">
       <CardContent className="pt-6 space-y-4">
+        <h2 className="font-semibold">Current hazard indicators</h2>
+        <p className="text-sm text-muted-foreground">A screening estimate from recent conditions. Provider gaps can affect this result.</p>
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm text-muted-foreground">Location</p>
@@ -174,7 +174,7 @@ export function AIRiskPredictor() {
         </div>
 
         <div className="p-3 bg-primary/5 rounded-lg border border-primary/20">
-          <p className="text-sm font-medium text-primary mb-1">AI Recommendation:</p>
+          <p className="text-sm font-medium text-primary mb-1">Planning consideration</p>
           <p className="text-sm">{prediction.recommendation}</p>
         </div>
 

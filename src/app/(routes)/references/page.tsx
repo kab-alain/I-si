@@ -12,7 +12,7 @@ export default function ReferencesPage() {
           <div className="text-center space-y-3">
             <h1 className="text-4xl font-bold">References</h1>
             <p className="text-lg text-muted-foreground">
-              Data sources, methodologies, and technical documentation
+              Sources and methods for the REMA environmental decision-support case study.
             </p>
           </div>
 
@@ -74,25 +74,25 @@ export default function ReferencesPage() {
                 </div>
 
                 <div>
-                  <h3 className="font-semibold text-base">OpenWeatherMap</h3>
+                  <h3 className="font-semibold text-base">Open-Meteo</h3>
                   <p className="text-sm text-muted-foreground">
-                    Current weather conditions and forecasts
+                    External archive, forecast and elevation products
                   </p>
                   <a
-                    href="https://openweathermap.org"
+                    href="https://open-meteo.com"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-sm text-primary hover:underline flex items-center gap-1 mt-1"
                   >
                     <LinkIcon className="h-3 w-3" />
-                    openweathermap.org
+                    open-meteo.com
                   </a>
                 </div>
 
                 <div>
                   <h3 className="font-semibold text-base">NISR AGOL Geospatial Data</h3>
                   <p className="text-sm text-muted-foreground">
-                    National Institute of Statistics of Rwanda - Administrative boundaries, sector office locations, and infrastructure data
+                    National Institute of Statistics of Rwanda - Geospatial reference for the sector-office point directory
                   </p>
                   <a
                     href="https://geospatial-open-data-site-nisrgis.hub.arcgis.com/"
@@ -119,33 +119,28 @@ export default function ReferencesPage() {
               <div>
                 <h3 className="font-semibold text-base">Risk Assessment</h3>
                 <p className="text-sm text-muted-foreground">
-                  Climate risk scores are calculated using multi-parameter analysis including precipitation anomalies,
-                  temperature extremes, and vegetation health indices. Data is normalized and weighted based on historical
-                  patterns and seasonal variations.
+                  Current scores summarize physical hazard indicators. Exposure and dated vulnerability information are needed to assess community risk.
                 </p>
               </div>
 
               <div>
                 <h3 className="font-semibold text-base">Drought Detection</h3>
                 <p className="text-sm text-muted-foreground">
-                  Drought conditions are identified through Standardized Precipitation Index (SPI), vegetation stress
-                  analysis using NDVI, and soil moisture deficits derived from meteorological parameters.
+                  The dashboard compares recent rainfall with an earlier period and a temperature reference. Missing inputs can currently produce fallback scores.
                 </p>
               </div>
 
               <div>
                 <h3 className="font-semibold text-base">Flood Risk</h3>
                 <p className="text-sm text-muted-foreground">
-                  Flood risk assessment combines cumulative precipitation data, elevation analysis, and historical
-                  flood patterns to identify areas with elevated flood potential.
+                  The dashboard combines recent rainfall, elevation and slope. Future flood and drought estimates use experimental methods whose predictive skill has yet to be established.
                 </p>
               </div>
 
               <div>
                 <h3 className="font-semibold text-base">Vegetation Health</h3>
                 <p className="text-sm text-muted-foreground">
-                  NDVI time series analysis tracks vegetation health and identifies stress patterns. Values below
-                  seasonal averages trigger vegetation stress alerts.
+                  Numeric vegetation and moisture series include prototype-generated values. Configured imagery layers are separate provider products.
                 </p>
               </div>
             </CardContent>
@@ -184,7 +179,7 @@ export default function ReferencesPage() {
                 <div>
                   <h3 className="font-semibold text-base">API Integration</h3>
                   <p className="text-sm text-muted-foreground">
-                    Axios, Server-side caching, Edge functions
+                    Next.js server routes, provider adapters and browser queries
                   </p>
                 </div>
               </div>
@@ -193,20 +188,20 @@ export default function ReferencesPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Acknowledgments</CardTitle>
+              <CardTitle>Institutional context</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">
-                This platform leverages open data from NASA, USGS, ESA, and climate research institutions.
-                Special thanks to the climate science community for making high-quality Earth observation
-                data publicly accessible.
+                REMA is the sole case study for this academic platform. Its 2018 district vulnerability assessment provides dated context for adaptation planning. ISI estimates are experimental. Consult Meteo Rwanda for official meteorological forecasts and competent authorities for disaster warnings.
+                {' '}<a className="text-primary underline" href="https://www.rema.gov.rw/about/overview">REMA mandate</a>
+                {' · '}<a className="text-primary underline" href="https://rema.gov.rw/fileadmin/templates/Documents/rema_doc/Reports_Updated/2018%20Assessment%20of%20climate%20change%20vulnerability%20in%20Rwanda.pdf">2018 vulnerability assessment</a>
               </p>
             </CardContent>
           </Card>
 
           <div className="text-center py-6 border-t">
             <p className="text-sm text-muted-foreground">
-              I-si Climate Risk Platform - Rwanda
+              Climate Risk Prediction and Visualization Platform · ISI App
             </p>
           </div>
         </div>

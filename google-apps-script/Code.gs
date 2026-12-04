@@ -6,37 +6,28 @@ function getSheet() {
   return ss.getSheetByName(SHEET_NAME);
 }
 
-function doGet(e) {
-  const action = e.parameter.action;
+function doGet() {
+  return respond({ error: 'POST required' });
+}
 
+function doPost(e) {
   try {
+    const { action, secret, data = {} } = JSON.parse(e.postData.contents);
+    const expected = PropertiesService.getScriptProperties().getProperty('GOOGLE_SHEETS_SHARED_SECRET');
+    if (!expected || secret !== expected) return respond({ error: 'Unauthorized' });
     switch (action) {
       case 'getAll':
         return respond(getAllSubscriptions());
       case 'getActive':
         return respond(getActiveSubscriptions());
       case 'getById':
-        return respond(getSubscriptionById(e.parameter.id));
+        return respond(getSubscriptionById(data.id));
       case 'getByEmail':
-        return respond(getSubscriptionByEmail(e.parameter.email));
+        return respond(getSubscriptionByEmail(data.email));
       case 'getNeedingNotifications':
         return respond(getSubscriptionsNeedingNotifications());
       case 'getStats':
         return respond(getStats());
-      default:
-        return respond({ error: 'Invalid action' }, 400);
-    }
-  } catch (error) {
-    return respond({ error: error.toString() }, 500);
-  }
-}
-
-function doPost(e) {
-  const action = e.parameter.action;
-  const data = JSON.parse(e.postData.contents);
-
-  try {
-    switch (action) {
       case 'create':
         return respond(createSubscription(data));
       case 'verify':
@@ -54,7 +45,7 @@ function doPost(e) {
         return respond({ error: 'Invalid action' }, 400);
     }
   } catch (error) {
-    return respond({ error: error.toString() }, 500);
+    return respond({ error: 'Subscription operation failed' }, 500);
   }
 }
 
