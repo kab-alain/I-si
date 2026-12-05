@@ -15,11 +15,16 @@ import {
   Layers,
   MapPin,
   AlertCircle,
+  Scale,
 } from 'lucide-react';
 
 import { useLocationAnalytics } from '@/hooks/use-location-analytics';
-import { CurrentAssessmentCard } from '@/components/current-assessment-card';
+import { useLocationPredictions } from '@/hooks/use-location-predictions';
+import { CurrentAssessmentCard, assessmentReport } from '@/components/current-assessment-card';
 import { FuturePredictionsCard } from '@/components/future-predictions-card';
+import { RiskComparisonCard } from '@/components/risk-comparison-card';
+import { DownloadReportIconButton } from '@/components/download-report-button';
+import { getProvinceForDistrict } from '@/lib/data/rwanda-districts';
 import { useQuery } from '@tanstack/react-query';
 import { getAgricultureRecommendations } from '@/lib/api/agriculture';
 
@@ -36,7 +41,9 @@ export function ClimateRiskPopup({ coordinates, onClose }: ClimateRiskPopupProps
   const [activeTab, setActiveTab] = useState('overview');
   const { lat, lon } = coordinates;
   const { data: a, isFetching: isRefreshing } = useLocationAnalytics(lat, lon);
+  const { data: p } = useLocationPredictions(lat, lon);
   const locationName = a?.district.name;
+  const province = locationName ? getProvinceForDistrict(locationName) : null;
 
   const {
     data: agriRecs,
@@ -58,8 +65,8 @@ export function ClimateRiskPopup({ coordinates, onClose }: ClimateRiskPopupProps
 
   return (
     <aside
-      aria-label="Climate Risk, 30-Day Outlook & Agriculture Panel"
-      className="absolute top-0 sm:top-2 right-0 sm:right-2 bottom-0 sm:bottom-2 z-30 w-full sm:w-[480px] md:w-[500px] max-w-full bg-background/95 backdrop-blur-md text-foreground rounded-none sm:rounded-2xl shadow-2xl border-l sm:border border-border flex flex-col overflow-hidden animate-in fade-in slide-in-from-right-6 duration-200"
+      aria-label="Climate Risk, Future Predictions & Agriculture Panel"
+      className="absolute top-0 sm:top-2 right-0 sm:right-2 bottom-0 sm:bottom-2 z-30 w-full sm:w-[490px] md:w-[520px] max-w-full bg-background/95 backdrop-blur-md text-foreground rounded-none sm:rounded-2xl shadow-2xl border-l sm:border border-border flex flex-col overflow-hidden animate-in fade-in slide-in-from-right-6 duration-200"
     >
       {/* Header Bar */}
       <div className="p-4 border-b flex-shrink-0 bg-background/80 backdrop-blur-sm space-y-2">
@@ -71,13 +78,16 @@ export function ClimateRiskPopup({ coordinates, onClose }: ClimateRiskPopupProps
               </span>
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 flex items-center gap-1">
                 {isRefreshing && <RefreshCw className="h-2.5 w-2.5 animate-spin" />}
-                Assessment
+                GIS Analysis
               </span>
             </div>
             {locationName && (
               <div className="flex items-center gap-1.5 text-xs text-primary font-medium">
                 <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
-                <span className="truncate">{locationName} (geoBoundaries ADM2)</span>
+                <span className="truncate">
+                  {locationName}
+                  {province ? ` · ${province}` : ''} (geoBoundaries ADM2)
+                </span>
               </div>
             )}
             <div className="text-xs text-muted-foreground flex items-center gap-2 font-mono flex-wrap">
@@ -90,42 +100,52 @@ export function ClimateRiskPopup({ coordinates, onClose }: ClimateRiskPopupProps
               </span>
             </div>
           </div>
-          <Button
-            onClick={onClose}
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted flex-shrink-0"
-            aria-label="Close panel"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            {a && <DownloadReportIconButton reportData={assessmentReport(a, p)} />}
+            <Button
+              onClick={onClose}
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
+              aria-label="Close panel"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid grid-cols-3 w-full h-9 bg-muted/80 p-0.5 rounded-lg text-xs">
+          <TabsList className="grid grid-cols-4 w-full h-9 bg-muted/80 p-0.5 rounded-lg text-xs">
             <TabsTrigger
               value="overview"
-              className="flex items-center gap-1.5 py-1 text-xs data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+              className="flex items-center gap-1 py-1 text-[11px] data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
             >
-              <BarChart3 className="h-3.5 w-3.5 text-primary" />
+              <BarChart3 className="h-3.5 w-3.5 text-primary shrink-0" />
               <span>Current</span>
             </TabsTrigger>
             <TabsTrigger
               value="prediction30d"
-              className="flex items-center gap-1.5 py-1 text-xs data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+              className="flex items-center gap-1 py-1 text-[11px] data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
             >
-              <CalendarDays className="h-3.5 w-3.5 text-blue-500" />
-              <span>Predictions</span>
+              <CalendarDays className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+              <span>Future</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="compare"
+              className="flex items-center gap-1 py-1 text-[11px] data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+            >
+              <Scale className="h-3.5 w-3.5 text-violet-500 shrink-0" />
+              <span>Compare</span>
             </TabsTrigger>
             <TabsTrigger
               value="agriculture"
-              className="flex items-center gap-1.5 py-1 text-xs data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+              className="flex items-center gap-1 py-1 text-[11px] data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
             >
-              <Sprout className="h-3.5 w-3.5 text-emerald-500" />
-              <span>Agri &amp; Crops</span>
+              <Sprout className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+              <span>Agri</span>
             </TabsTrigger>
           </TabsList>
 
@@ -139,7 +159,12 @@ export function ClimateRiskPopup({ coordinates, onClose }: ClimateRiskPopupProps
             <FuturePredictionsCard lat={lat} lon={lon} />
           </TabsContent>
 
-          {/* TAB 3: AGRICULTURE & VEGETATION RECOMMENDATIONS */}
+          {/* TAB 3: CURRENT ASSESSMENT VS FUTURE RISK CHANGE */}
+          <TabsContent value="compare" className="pt-3 focus-visible:outline-none">
+            <RiskComparisonCard lat={lat} lon={lon} compact />
+          </TabsContent>
+
+          {/* TAB 4: AGRICULTURE & VEGETATION RECOMMENDATIONS */}
           <TabsContent value="agriculture" className="space-y-4 pt-3 focus-visible:outline-none">
             {agriLoading ? (
               <div className="text-center py-6 text-xs text-muted-foreground">

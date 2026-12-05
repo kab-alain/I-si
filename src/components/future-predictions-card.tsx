@@ -32,20 +32,25 @@ export function predictionReportSection(p: LocationPrediction): ReportPrediction
       classification: f.classification,
       targetWindow: `${f.targetWindow.from} to ${f.targetWindow.to} (7 days)`,
       method: f.method,
+      equation: f.methodology.equation,
+      evaluationSummary: `Chronological held-out test (${f.evaluation.testPeriod}, n=${f.evaluation.testSamples}, 5 Rwanda provinces): RMSE ${f.evaluation.metrics.rmse} (Climatology ${f.evaluation.baselines.climatologyRmse}, Persistence ${f.evaluation.baselines.persistenceRmse}), r=${f.evaluation.metrics.pearsonR}, SS_clim +${(f.evaluation.metrics.skillScoreVsClimatology * 100).toFixed(1)}%, F1=${f.evaluation.metrics.f1} (ERA5 cross-check r=${f.era5CrossCheckSummary.pearsonR}, F1=${f.era5CrossCheckSummary.f1}).`,
       summary:
         f.score !== null
-          ? `Experimental 7-day flood screen (${f.classification}). Forecast 7d rain ${f.inputs.forecast7dRainMm} mm (peak ${f.inputs.forecastPeakDailyRainMm} mm/day), antecedent 7d ${f.inputs.antecedent7dRainMm} mm, 1991–2020 normal ${f.inputs.targetClimatology7dMm} mm. Chronological test (${f.evaluation.testPeriod}, n=${f.evaluation.testSamples}): RMSE ${f.evaluation.metrics.rmse}, SS_clim +${(f.evaluation.metrics.skillScoreVsClimatology * 100).toFixed(1)}%, F1 ${f.evaluation.metrics.f1}.`
+          ? `Experimental 7-day flood screen (${f.classification}). Forecast 7d rain ${f.inputs.forecast7dRainMm} mm (peak ${f.inputs.forecastPeakDailyRainMm} mm/day), antecedent 7d ${f.inputs.antecedent7dRainMm} mm, 1991–2020 normal ${f.inputs.targetClimatology7dMm} mm.`
           : `Unavailable. Missing inputs: ${f.missingInputs.join('; ')}.`,
     },
     drought30d: {
       score: d.score,
       cumulative60dScore: d.cumulative60dScore,
+      cumulative60dWindow: `${d.cumulative60dWindow.from} to ${d.cumulative60dWindow.to}`,
       classification: d.classification,
       targetWindow: `${d.targetWindow.from} to ${d.targetWindow.to} (30 days)`,
       method: d.method,
+      equation: `30d future: ${d.methodology.equationFuture30d} | 60d cumulative: ${d.methodology.equationCumulative60d}`,
+      evaluationSummary: `Chronological held-out test (${d.evaluation.testPeriod}, n=${d.evaluation.testSamples}, 5 Rwanda provinces): 30d RMSE ${d.evaluation.metrics.rmse} (Climatology ${d.evaluation.baselines.climatologyRmse}, Persistence ${d.evaluation.baselines.persistenceRmse}), r=${d.evaluation.metrics.pearsonR}, SS_clim +${(d.evaluation.metrics.skillScoreVsClimatology * 100).toFixed(1)}%, F1=${d.evaluation.metrics.f1}; 60d cumulative RMSE ${d.cumulative60dEvaluation.rmse}, r=${d.cumulative60dEvaluation.pearsonR}, F1=${d.cumulative60dEvaluation.f1}.`,
       summary:
         d.score !== null
-          ? `Experimental 30-day strictly-future drought screen (${d.classification}; cumulative 60d ending Day +30: ${fmtScore(d.cumulative60dScore, d.cumulative60dClassification)}). 7d NWP rain ${d.inputs.nwp7dRainMm} mm vs ${d.inputs.nwp7dClimatologyRainMm} mm normal; antecedent 30d drought ${Math.round((d.inputs.antecedent30dDroughtScore ?? 0) * 100)}/100. Chronological test (${d.evaluation.testPeriod}, n=${d.evaluation.testSamples}): 30d RMSE ${d.evaluation.metrics.rmse}, SS_clim +${(d.evaluation.metrics.skillScoreVsClimatology * 100).toFixed(1)}%, F1 ${d.evaluation.metrics.f1}.`
+          ? `Experimental 30-day strictly-future drought screen (${d.classification}; cumulative 60d ending Day +30: ${fmtScore(d.cumulative60dScore, d.cumulative60dClassification)}). 7d NWP rain ${d.inputs.nwp7dRainMm} mm vs ${d.inputs.nwp7dClimatologyRainMm} mm normal; antecedent 30d drought ${Math.round((d.inputs.antecedent30dDroughtScore ?? 0) * 100)}/100.`
           : `Unavailable. Missing inputs: ${d.missingInputs.join('; ')}.`,
     },
   };

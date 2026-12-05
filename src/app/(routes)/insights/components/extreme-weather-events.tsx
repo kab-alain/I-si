@@ -10,8 +10,8 @@ import { useClickedCoordinates } from '@/lib/store/map-store';
 import { useExtremeWeatherEventsForTimeRange } from '@/hooks/use-extreme-weather-events';
 import { Skeleton } from '@/components/ui/skeleton';
 
-// Default coordinates: Kigali (Nyarugenge) if no map point selected
-const DEFAULT_COORDS = { lat: -1.9536, lon: 30.0606 };
+// Default coordinates: Nyarugenge (Kigali) if no point selected
+const DEFAULT_COORDS = { lat: -1.9712, lon: 30.0322 };
 
 const timeRangeOptions = [
   { value: '30d', label: 'Last 30 Days' },
@@ -40,12 +40,21 @@ const getSeverityColor = (severity: string) => {
   }
 };
 
-export function ExtremeWeatherEvents() {
+interface ExtremeWeatherEventsProps {
+  lat?: number;
+  lon?: number;
+  locationName?: string;
+}
+
+export function ExtremeWeatherEvents({ lat, lon, locationName }: ExtremeWeatherEventsProps) {
   const [selectedTimeRange, setSelectedTimeRange] = useState<'30d' | '90d' | '1y' | '2y'>('1y');
   const [selectedEventType, setSelectedEventType] = useState('all');
   const clickedCoordinates = useClickedCoordinates();
 
-  const coordinates = clickedCoordinates || DEFAULT_COORDS;
+  const coordinates =
+    lat !== undefined && lon !== undefined
+      ? { lat, lon }
+      : clickedCoordinates || DEFAULT_COORDS;
 
   const { data: eventsData, isLoading, error } = useExtremeWeatherEventsForTimeRange(
     coordinates.lat,
@@ -57,7 +66,7 @@ export function ExtremeWeatherEvents() {
     if (!eventsData || !eventsData.events) return [];
     let events = eventsData.events;
     if (selectedEventType !== 'all') {
-      events = events.filter(event => event.type === selectedEventType);
+      events = events.filter((event) => event.type === selectedEventType);
     }
     return events;
   }, [eventsData, selectedEventType]);
@@ -117,8 +126,15 @@ export function ExtremeWeatherEvents() {
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader>
-          <CardTitle>Historical Weather Threshold Exceedances (Open-Meteo Archive)</CardTitle>
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <CardTitle className="text-base">
+              Historical Weather Threshold Exceedances (Open-Meteo Archive)
+            </CardTitle>
+            <Badge variant="outline" className="text-[10px]">
+              Historical Environmental Observations
+            </Badge>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid md:grid-cols-3 gap-4">
@@ -163,9 +179,9 @@ export function ExtremeWeatherEvents() {
               <label className="text-sm font-medium mb-2 block">Location</label>
               <div className="p-3 bg-muted rounded-md text-sm">
                 <div className="font-medium">
-                  {clickedCoordinates ? 'Selected Location' : 'Kigali (Default)'}
+                  {locationName || (clickedCoordinates ? 'Selected Location' : 'Nyarugenge (Default)')}
                 </div>
-                <div className="text-muted-foreground">
+                <div className="text-muted-foreground font-mono text-xs">
                   {coordinates.lat.toFixed(4)}°, {coordinates.lon.toFixed(4)}°
                 </div>
               </div>
@@ -240,7 +256,15 @@ export function ExtremeWeatherEvents() {
                     <div className="flex items-center space-x-2">
                       {getEventIcon(event.type)}
                       <h4 className="font-medium capitalize">{event.type.replace('_', ' ')}</h4>
-                      <Badge variant={getSeverityColor(event.severity) as 'default' | 'destructive' | 'secondary' | 'outline'}>
+                      <Badge
+                        variant={
+                          getSeverityColor(event.severity) as
+                            | 'default'
+                            | 'destructive'
+                            | 'secondary'
+                            | 'outline'
+                        }
+                      >
                         {event.severity}
                       </Badge>
                     </div>

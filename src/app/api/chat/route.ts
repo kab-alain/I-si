@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     if (!input || typeof input !== 'object' || !('messages' in input)) {
       return Response.json({ error: 'Invalid conversation' }, { status: 400 });
     }
-    const { messages, agent = 'climateAnalyst', location, insights } = input as Record<string, any>;
+    const { messages, agent = 'climateAnalyst', location, locationName, insights } = input as Record<string, any>;
 
     if (!Array.isArray(messages) || messages.length > 50 || JSON.stringify(messages).length > 64000 ||
         (insights && JSON.stringify(insights).length > 16000)) {
@@ -44,12 +44,19 @@ export async function POST(req: Request) {
     };
 
     const agentType = agentMap[agent] || 'climate';
+    const resolvedLocation = location || (insights?.location ? { lat: insights.location.lat, lon: insights.location.lon } : undefined);
+    const resolvedLocationName = typeof locationName === 'string'
+      ? locationName
+      : typeof insights?.location?.name === 'string'
+        ? insights.location.name
+        : undefined;
 
     // Build context with insights data if available
     const prompt = getSystemPrompt({
       page: insights ? 'insights' : 'ai-chat',
       agent: agentType,
-      location,
+      location: resolvedLocation,
+      locationName: resolvedLocationName,
       data: insights ? {
         insights: insights.summary,
         dateRange: {

@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { Download, FileText, Table } from 'lucide-react';
+import { Download, FileJson, FileText, Table } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   exportReportCSV,
+  exportReportJSON,
   exportReportPDF,
   type ReportData,
+  type ReportHazardScope,
 } from '@/lib/reports/export-report';
 import { useAuthStore } from '@/lib/store/auth-store';
 import toast from 'react-hot-toast';
@@ -24,7 +26,7 @@ export function DownloadReportButton({
   size = 'default',
   className,
 }: DownloadReportButtonProps) {
-  const [downloading, setDownloading] = useState<'pdf' | 'csv' | null>(null);
+  const [downloading, setDownloading] = useState<'pdf' | 'csv' | 'json' | null>(null);
   const user = useAuthStore((s) => s.user);
 
   const logDownload = async (format: string) => {
@@ -43,15 +45,18 @@ export function DownloadReportButton({
     }
   };
 
-  const handleExport = async (format: 'csv' | 'pdf') => {
+  const handleExport = async (format: 'csv' | 'pdf' | 'json') => {
     setDownloading(format);
     try {
       if (format === 'csv') {
         exportReportCSV(reportData);
-        toast.success('CSV report downloaded');
+        toast.success('CSV analytical report downloaded');
+      } else if (format === 'json') {
+        exportReportJSON(reportData);
+        toast.success('JSON analytical summary downloaded');
       } else {
         exportReportPDF(reportData);
-        toast.success('PDF report downloaded');
+        toast.success('Printable PDF report opened');
       }
       await logDownload(format.toUpperCase());
     } catch {
@@ -81,11 +86,20 @@ export function DownloadReportButton({
         <Table className="h-4 w-4 mr-2" />
         {downloading === 'csv' ? 'Exporting…' : 'CSV'}
       </Button>
+      <Button
+        variant={variant}
+        size={size}
+        disabled={!!downloading}
+        onClick={() => handleExport('json')}
+      >
+        <FileJson className="h-4 w-4 mr-2" />
+        {downloading === 'json' ? 'Exporting…' : 'JSON'}
+      </Button>
     </div>
   );
 }
 
-/** Compact single-button variant with icon label */
+/** Compact single-button variant with hazard scope & format selector */
 export function DownloadReportIconButton({
   reportData,
   className,
@@ -94,6 +108,9 @@ export function DownloadReportIconButton({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [hazardScope, setHazardScope] = useState<ReportHazardScope>(
+    reportData.hazardScope ?? 'combined'
+  );
   const user = useAuthStore((s) => s.user);
 
   const logDownload = async (format: string) => {
@@ -104,7 +121,7 @@ export function DownloadReportIconButton({
         body: JSON.stringify({
           user: user?.email || 'anonymous',
           action: 'report_download',
-          details: `${format} report for ${reportData.location}`,
+          details: `${format} (${hazardScope}) report for ${reportData.location}`,
         }),
       });
     } catch {
@@ -112,14 +129,18 @@ export function DownloadReportIconButton({
     }
   };
 
-  const handleExport = async (format: 'csv' | 'pdf') => {
+  const handleExport = async (format: 'csv' | 'pdf' | 'json') => {
+    const scopedData: ReportData = { ...reportData, hazardScope };
     try {
       if (format === 'csv') {
-        exportReportCSV(reportData);
-        toast.success('CSV report downloaded');
+        exportReportCSV(scopedData);
+        toast.success('CSV analytical report downloaded');
+      } else if (format === 'json') {
+        exportReportJSON(scopedData);
+        toast.success('JSON analytical summary downloaded');
       } else {
-        exportReportPDF(reportData);
-        toast.success('PDF report downloaded');
+        exportReportPDF(scopedData);
+        toast.success('Printable PDF report opened');
       }
       await logDownload(format.toUpperCase());
     } catch {
@@ -132,22 +153,54 @@ export function DownloadReportIconButton({
     <div className={`relative ${className ?? ''}`}>
       <Button variant="outline" size="sm" onClick={() => setOpen(!open)}>
         <Download className="h-4 w-4 mr-2" />
-        Download Report
+        Analytical Report
       </Button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 z-50 bg-popover border rounded-md shadow-md py-1 min-w-[140px]">
-          <button
-            className="w-full text-left px-3 py-2 text-sm hover:bg-muted flex items-center gap-2"
-            onClick={() => handleExport('pdf')}
-          >
-            <FileText className="h-4 w-4" /> PDF
-          </button>
-          <button
-            className="w-full text-left px-3 py-2 text-sm hover:bg-muted flex items-center gap-2"
-            onClick={() => handleExport('csv')}
-          >
-            <Table className="h-4 w-4" /> CSV
-          </button>
+        <div className="absolute right-0 top-full mt-1 z-50 bg-popover border rounded-md shadow-lg p-2 min-w-[200px] space-y-2">
+          <div className="space-y-1">
+            <span className="text-[10px] uppercase font-semibold text-muted-foreground px-1">
+              Hazard Scope
+            </span>
+            <div className="grid grid-cols-3 gap-1">
+              {(['combined', 'flood', 'drought'] as const).map((scope) => (
+                <button
+                  key={scope}
+                  type="button"
+                  onClick={() => setHazardScope(scope)}
+                  className={`px-1.5 py-1 text-[11px] rounded border capitalize transition-colors ${
+                    hazardScope === scope
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-background hover:bg-muted border-border'
+                  }`}
+                >
+                  {scope}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="border-t pt-1 space-y-0.5">
+            <button
+              type="button"
+              className="w-full text-left px-2.5 py-1.5 text-xs hover:bg-muted rounded flex items-center gap-2"
+              onClick={() => handleExport('pdf')}
+            >
+              <FileText className="h-3.5 w-3.5" /> Printable Report (PDF/HTML)
+            </button>
+            <button
+              type="button"
+              className="w-full text-left px-2.5 py-1.5 text-xs hover:bg-muted rounded flex items-center gap-2"
+              onClick={() => handleExport('csv')}
+            >
+              <Table className="h-3.5 w-3.5" /> Tabular Summary (CSV)
+            </button>
+            <button
+              type="button"
+              className="w-full text-left px-2.5 py-1.5 text-xs hover:bg-muted rounded flex items-center gap-2"
+              onClick={() => handleExport('json')}
+            >
+              <FileJson className="h-3.5 w-3.5" /> Structured Data (JSON)
+            </button>
+          </div>
         </div>
       )}
     </div>

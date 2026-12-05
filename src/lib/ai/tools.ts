@@ -11,9 +11,9 @@ import { resolveLocation, getAllLocations } from '../context/location-resolver';
  */
 
 export const resolveLocationQuery = tool({
-  description: 'Resolve location names (cities, provinces, regions) to coordinates for Rwanda. Use this when user mentions a place name instead of coordinates.',
+  description: 'Resolve Rwanda location names (all 30 ADM2 districts, major towns/aliases, 5 provinces, or regions) to verified WGS84 coordinates. Use this when user mentions a place name instead of coordinates.',
   inputSchema: zodSchema(z.object({
-    locationQuery: z.string().describe('City name, province, region, or area name in Rwanda (e.g., "Kigali", "northern Rwanda", "Eastern Province")'),
+    locationQuery: z.string().describe('Rwanda district, town, province, or region name (e.g., "Nyarugenge", "Kigali", "Huye", "Rubavu", "Nyagatare", "Eastern Province")'),
   })),
   execute: async ({ locationQuery }) => {
     const result = resolveLocation(locationQuery);
@@ -23,9 +23,10 @@ export const resolveLocationQuery = tool({
         success: true,
         location: result.location,
         name: result.name,
+        province: result.province ?? null,
         type: result.type,
         confidence: result.confidence,
-        message: `Resolved "${locationQuery}" to ${result.name} at coordinates ${result.location.lat.toFixed(4)}°, ${result.location.lon.toFixed(4)}°`,
+        message: `Resolved "${locationQuery}" to ${result.name}${result.province ? ` (${result.province})` : ''} at coordinates ${result.location.lat.toFixed(4)}°, ${result.location.lon.toFixed(4)}°`,
         suggestion: result.suggestion,
       };
     }
@@ -33,9 +34,9 @@ export const resolveLocationQuery = tool({
     const locations = getAllLocations();
     return {
       success: false,
-      alternatives: locations.cities.slice(0, 5).map(c => c.name),
-      message: `Could not find location "${locationQuery}". Available cities: ${locations.cities.slice(0, 5).map(c => c.name).join(', ')}`,
-      suggestion: 'Try using one of the available city names or ask about a general region',
+      alternatives: locations.districts.slice(0, 6).map(d => d.name),
+      message: `Could not find location "${locationQuery}". Try any of Rwanda's 30 ADM2 districts (e.g., ${locations.districts.slice(0, 6).map(d => d.name).join(', ')}).`,
+      suggestion: result.suggestion,
     };
   },
 });

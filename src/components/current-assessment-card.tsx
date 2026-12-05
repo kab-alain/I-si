@@ -1,6 +1,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { DownloadReportIconButton } from '@/components/download-report-button';
 import { useLocationAnalytics } from '@/hooks/use-location-analytics';
 import { AlertBanner } from '@/components/alert-banner';
@@ -10,6 +11,9 @@ import type { LocationAssessment } from '@/lib/server/location-assessment';
 import type { LocationPrediction } from '@/lib/server/location-prediction';
 import { predictionReportSection } from '@/components/future-predictions-card';
 import { useLocationPredictions } from '@/hooks/use-location-predictions';
+import { getProvinceForDistrict } from '@/lib/data/rwanda-districts';
+import { buildCurrentVsFutureComparison } from '@/lib/data/risk-comparison';
+import type { ReportData, ReportDataSource, ReportFactor } from '@/lib/reports/export-report';
 
 const fmt = (n: number | null | undefined, unit = '', digits = 1) =>
   n == null || !Number.isFinite(n) ? 'Unavailable' : `${n.toFixed(digits)}${unit}`;
@@ -20,7 +24,9 @@ const level = (n: number | null) =>
 const score = (n: number | null) =>
   n === null ? 'Unavailable' : `${Math.round(n * 100)} / 100 · ${level(n)} (provisional screen)`;
 
-export function assessmentReport(a: LocationAssessment, p?: LocationPrediction | null) {
+export function assessmentReport(a: LocationAssessment, p?: LocationPrediction | null): ReportData {
+  const province = getProvinceForDistrict(a.district.name) ?? undefined;
+  const observedWindow = a.from && a.asOf ? `${a.from} to ${a.asOf}` : 'Observations unavailable';
   const missingText =
     a.missingInputs.length > 0 ? ` Missing inputs: ${a.missingInputs.join('; ')}.` : '';
   const spectralText = a.spectral
@@ -30,12 +36,179 @@ export function assessmentReport(a: LocationAssessment, p?: LocationPrediction |
     ? ` Terrain (${a.terrain.provider} / ${a.terrain.dataset}, ${a.terrain.resolution}): elevation ${fmt(a.terrain.elevation, ' m', 0)}, local slope ${fmt(a.terrain.slope, '°')}.`
     : ' Terrain context unavailable.';
 
+  const dataSources: ReportDataSource[] = [
+    {
+      name: a.source,
+      role: 'Current meteorological observations & 1991–2020 climatology (ISI-hazard-screen-v1)',
+      resolution: a.resolution,
+      period: observedWindow,
+    },
+    {
+      name: a.terrain ? `${a.terrain.provider} (${a.terrain.dataset})` : 'Open-Meteo Elevation (Copernicus DEM GLO-90)',
+      role: 'Point terrain elevation, local slope & aspect context',
+      resolution: a.terrain?.resolution ?? '~90 m (3 arc-second)',
+      period: 'Static DEM',
+    },
+    {
+      name: a.spectral ? `${a.spectral.provider} (${a.spectral.dataset})` : 'Sentinel Hub Statistical API (Sentinel-2 L2A)',
+      role: 'Optical vegetation & surface moisture context (NDVI, NDWI, NDMI)',
+      resolution: a.spectral?.spatialSupport ?? '10–20 m optical',
+      period: a.spectral ? `Scene ${a.spectral.day}` : `Unavailable (${a.spectralStatus})`,
+    },
+    {
+      name: a.district.source,
+      role: 'Historical district vulnerability & exposure baseline (separate from physical hazard)',
+      resolution: 'ADM2 district level (30 Rwanda districts)',
+      period: '2018 baseline (geoBoundaries 2012 CC BY 4.0)',
+    },
+  ];
+
+  if (p) {
+    dataSources.push(
+      {
+        name: 'Open-Meteo NWP 16-Day Forecast API',
+        role: 'Short-term 7-day flood & 30-day drought forecast inputs',
+        resolution: '~9–14 km NWP grid',
+        period: `${p.flood.targetWindow.from} to ${p.flood.targetWindow.to} (7d) / 16d NWP`,
+      },
+      {
+        name: 'Copernicus GloFAS v4 (via Open-Meteo Flood API)',
+        role: 'Supplementary river discharge context (not calibrated into flood score)',
+        resolution: '~5 km hydrological grid',
+        period: `${p.flood.targetWindow.from} to ${p.flood.targetWindow.to}`,
+      },
+      {
+        name: 'ECMWF SEAS5 51-Member Seasonal Ensemble (via Open-Meteo)',
+        role: 'Supplementary Days +17..+30 rainfall outlook context',
+        resolution: '~36 km seasonal ensemble grid',
+        period: `${p.drought.targetWindow.from} to ${p.drought.targetWindow.to}`,
+      }
+    );
+  }
+
+  const contributingFactors: ReportFactor[] = [
+    {
+      hazard: 'flood',
+      name: 'Observed peak daily rainfall (7-day window)',
+      value: `${fmt(a.peak, ' mm/day')} (benchmark 50 mm/day)`,
+      role: 'Current screen input',
+      source: a.source,
+    },
+    {
+      hazard: 'flood',
+      name: 'Observed 7-day cumulative rainfall',
+      value: `${fmt(a.rain7, ' mm')} (benchmark 100 mm; ${a.weekRainDays}/7 valid days)`,
+      role: 'Current screen input',
+      source: a.source,
+    },
+    {
+      hazard: 'drought',
+      name: 'Observed 30-day cumulative rainfall vs 1991–2020 normal',
+      value: `${fmt(a.rain30, ' mm')} vs ${fmt(a.normal30, ' mm')} (${a.rainDays}/30 valid days)`,
+      role: 'Current screen input',
+      source: a.source,
+    },
+    {
+      hazard: 'drought',
+      name: 'Observed 30-day mean temperature anomaly',
+      value: `${fmt(a.anomaly, ' °C')} (benchmark +3 °C; latest T2M ${fmt(a.temperature, ' °C')})`,
+      role: 'Current screen input',
+      source: a.source,
+    },
+  ];
+
+  if (a.terrain) {
+    contributingFactors.push({
+      hazard: 'context',
+      name: 'Local elevation & finite-difference slope',
+      value: `${fmt(a.terrain.elevation, ' m', 0)} · slope ${fmt(a.terrain.slope, '°')}`,
+      role: 'Current terrain context',
+      source: `${a.terrain.provider} (${a.terrain.dataset})`,
+    });
+  }
+  if (a.spectral) {
+    contributingFactors.push({
+      hazard: 'context',
+      name: 'Optical spectral indices (NDVI / NDWI / NDMI)',
+      value: `NDVI ${fmt(a.spectral.ndvi, '', 3)}, NDWI ${fmt(a.spectral.ndwi, '', 3)}, NDMI ${fmt(a.spectral.ndmi, '', 3)} (${a.spectral.day})`,
+      role: 'Current optical context',
+      source: `${a.spectral.provider} (${a.spectral.dataset})`,
+    });
+  }
+  if (p) {
+    for (const f of p.flood.contributingFactors) {
+      contributingFactors.push({
+        hazard: 'flood',
+        name: f.name,
+        value: f.value,
+        role: f.role === 'calibrated_predictor' ? '7d flood calibrated predictor' : '7d flood supplementary context',
+        source: f.source,
+      });
+    }
+    for (const f of p.drought.contributingFactors) {
+      contributingFactors.push({
+        hazard: 'drought',
+        name: f.name,
+        value: f.value,
+        role: f.role === 'calibrated_predictor' ? '30d drought calibrated predictor' : '30d drought supplementary context',
+        source: f.source,
+      });
+    }
+  }
+
+  const cmp = buildCurrentVsFutureComparison(a, p);
+  const limitations: string[] = [
+    `Current assessment (${a.method}) uses provisional, unvalidated screening benchmarks on ${a.resolution}; missing or stale (> ${a.maxLagDays} days) inputs return null rather than low risk.`,
+    'Historical district exposure and vulnerability (REMA 2018 Table 3.12) represent 2018 household-survey baselines and are separate from physical hazard.',
+    ...(p ? p.flood.limitations.slice(0, 2) : []),
+    ...(p ? p.drought.limitations.slice(0, 2) : []),
+    'ISI App is an academic REMA case study — not an operational REMA system, official Meteo Rwanda forecast, or disaster warning authority.',
+  ];
+
   return {
     location: `${a.district.name} (${a.lat.toFixed(4)}, ${a.lon.toFixed(4)})`,
+    district: a.district.name,
+    province,
+    coordinates: { lat: a.lat, lon: a.lon },
+    hazardScope: 'combined',
     floodRisk: a.flood,
     droughtRisk: a.drought,
+    assessmentMethod: a.method,
     timestamp: a.generatedAt,
-    timeRange: a.from && a.asOf ? `${a.from} to ${a.asOf}` : 'Observations unavailable',
+    timeRange: observedWindow,
+    dataSources,
+    contributingFactors,
+    comparison: [
+      {
+        hazard: 'flood',
+        currentScore: cmp.flood.currentScore,
+        futureScore: cmp.flood.futureScore,
+        deltaPoints: cmp.flood.deltaPoints,
+        direction: cmp.flood.direction,
+        horizonDays: 7,
+        interpretation: cmp.flood.interpretation,
+      },
+      {
+        hazard: 'drought',
+        currentScore: cmp.drought.currentScore,
+        futureScore: cmp.drought.futureScore,
+        deltaPoints: cmp.drought.deltaPoints,
+        direction: cmp.drought.direction,
+        horizonDays: 30,
+        interpretation: cmp.drought.interpretation,
+      },
+    ],
+    vulnerabilityContext: {
+      district: a.district.name,
+      province,
+      exposure: a.district.exposure,
+      vulnerability: a.district.vulnerability,
+      year: a.district.year,
+      source: a.district.source,
+      boundaryAttribution: a.district.boundaryAttribution,
+      note: a.district.note,
+    },
+    limitations,
     prediction: p ? predictionReportSection(p) : undefined,
     assessment:
       `Provisional physical hazard screen (${a.method}, unvalidated) · ${a.source} · ${a.resolution}. ` +
@@ -108,8 +281,13 @@ export function CurrentAssessmentCard({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Current environmental hazard screening</CardTitle>
+      <CardHeader className="pb-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <CardTitle className="text-base">Current environmental hazard screening</CardTitle>
+          <Badge variant="outline" className="text-[10px] font-mono">
+            analysisType: assessment
+          </Badge>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {!a ? (

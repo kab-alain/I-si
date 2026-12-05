@@ -49,17 +49,25 @@ export function ClimateChat({ agent = 'climateAnalyst', initialMessage }: Climat
     };
   }, [insightsSummary, insightsTimeRange, insightsActiveTab, insightsViewMode, insightsLocation]);
 
+  const effectiveLocation = useMemo(() => {
+    if (insightsLocation && Number.isFinite(insightsLocation.lat) && Number.isFinite(insightsLocation.lon)) {
+      return { lat: insightsLocation.lat, lon: insightsLocation.lon };
+    }
+    return selectedLocation?.coordinates || null;
+  }, [insightsLocation, selectedLocation]);
+
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
         api: '/api/chat',
         body: {
           agent: selectedAgent,
-          location: selectedLocation?.coordinates || null,
+          location: effectiveLocation,
+          locationName: insightsLocation?.name || selectedLocation?.name || undefined,
           ...(insightsConfig && { insights: insightsConfig }),
         },
       }),
-    [selectedAgent, selectedLocation, insightsConfig]
+    [selectedAgent, effectiveLocation, insightsLocation, selectedLocation, insightsConfig]
   );
   const { messages, sendMessage, status, error } = useChat({
     transport,
@@ -356,6 +364,11 @@ export function ClimateChat({ agent = 'climateAnalyst', initialMessage }: Climat
             </Button>
           ))}
         </div>
+        <p className="text-[10px] text-muted-foreground mt-2 leading-snug">
+          Grounded in NASA POWER, Open-Meteo, Sentinel Hub, and REMA 2018 tools. Separates
+          observations, current assessments, and experimental 7d/30d predictions — not official
+          Meteo Rwanda forecasts or warnings.
+        </p>
       </CardHeader>
 
       <CardContent className="flex-1 flex flex-col min-h-0">

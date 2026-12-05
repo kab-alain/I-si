@@ -150,6 +150,13 @@ export default function ReferencesPage() {
                   Sentinel-2 L2A NDVI, NDWI and NDMI reflect the latest cloud-screened scene within 30 days (not continuous daily telemetry); land-cover classes and direct field soil-moisture probes are unavailable. Local slope is a 5-point ±0.001° (~222 m) derivative on a 90 m DEM, not a catchment or field terrain survey.
                 </p>
               </div>
+
+              <div>
+                <h3 className="font-semibold text-base">GIS Visualization, Analytical Reporting &amp; Grounded AI Chat</h3>
+                <p className="text-sm text-muted-foreground">
+                  GIS layers, Insights views, printable/CSV/JSON analytical reports, and AI Chat responses explicitly separate five categories: (1) historical environmental observations, (2) current environmental conditions, (3) provisional current climate risk assessments (<code>ISI-hazard-screen-v1</code>), (4) experimental future predictions (7-day flood and 30-day drought), and (5) dated REMA (2018) Table 3.12 district vulnerability baselines. Coastal &lt;10 m elevation layers are excluded for highland Rwanda, and unconfigured Sentinel Hub WMTS tiles are disabled rather than shown as active overlays.
+                </p>
+              </div>
             </CardContent>
           </Card>
 

@@ -4,60 +4,64 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Bot, Sparkles, TrendingUp, CloudRain, AlertTriangle } from 'lucide-react';
+import { Bot, Sparkles, TrendingUp, CloudRain, AlertTriangle, Scale } from 'lucide-react';
 import { ClimateChat } from './climate-chat';
 
 interface QuickQuestion {
   question: string;
-  icon: any;
+  icon: typeof TrendingUp;
   category: 'temperature' | 'rainfall' | 'risk' | 'trends';
 }
 
-const quickQuestions: QuickQuestion[] = [
-  {
-    question: "Explain the temperature trends and what they mean for Rwanda",
-    icon: TrendingUp,
-    category: 'temperature',
-  },
-  {
-    question: "What does the rainfall pattern indicate for agriculture?",
-    icon: CloudRain,
-    category: 'rainfall',
-  },
-  {
-    question: "How should I interpret the flood risk index?",
-    icon: AlertTriangle,
-    category: 'risk',
-  },
-  {
-    question: "What's the drought risk level and its implications?",
-    icon: AlertTriangle,
-    category: 'risk',
-  },
-  {
-    question: "Compare temperature anomalies across different regions",
-    icon: TrendingUp,
-    category: 'trends',
-  },
-  {
-    question: "What actions should be taken based on current climate data?",
-    icon: Sparkles,
-    category: 'trends',
-  },
-];
-
 interface InsightsAIHelperProps {
-  stats?: any;
+  stats?: {
+    temperature?: { average?: number; trend?: string };
+    precipitation?: { total?: number };
+  } | null;
   currentTimeRange?: number;
+  locationName?: string;
 }
 
-export function InsightsAIHelper({ stats, currentTimeRange }: InsightsAIHelperProps) {
+export function InsightsAIHelper({
+  stats,
+  currentTimeRange,
+  locationName = 'Nyarugenge District, Kigali City',
+}: InsightsAIHelperProps) {
   const [showChat, setShowChat] = useState(false);
   const [selectedQuestion, setSelectedQuestion] = useState<string | null>(null);
 
+  const districtShort = locationName.split(',')[0].trim();
+
+  const quickQuestions: QuickQuestion[] = [
+    {
+      question: `Compare current flood screening vs experimental 7-day flood prediction for ${districtShort}.`,
+      icon: Scale,
+      category: 'risk',
+    },
+    {
+      question: `Compare current drought screening vs experimental 30-day drought prediction for ${districtShort}.`,
+      icon: AlertTriangle,
+      category: 'risk',
+    },
+    {
+      question: `Summarize recent rainfall observations and contributing factors for ${districtShort}.`,
+      icon: CloudRain,
+      category: 'rainfall',
+    },
+    {
+      question: `Explain recent temperature trends in ${districtShort} and list data sources and limitations.`,
+      icon: TrendingUp,
+      category: 'temperature',
+    },
+    {
+      question: `Explain how REMA 2018 historical vulnerability for ${districtShort} differs from current physical hazard.`,
+      icon: Sparkles,
+      category: 'trends',
+    },
+  ];
+
   const handleQuickQuestion = (question: string) => {
     setShowChat(true);
-    // Small delay to ensure chat component is rendered before setting question
     setTimeout(() => {
       setSelectedQuestion(question);
     }, 100);
@@ -66,15 +70,15 @@ export function InsightsAIHelper({ stats, currentTimeRange }: InsightsAIHelperPr
   const getCategoryColor = (category: string) => {
     switch (category) {
       case 'temperature':
-        return 'bg-orange-100 text-orange-700 border-orange-300';
+        return 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/30';
       case 'rainfall':
-        return 'bg-blue-100 text-blue-700 border-blue-300';
+        return 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30';
       case 'risk':
-        return 'bg-red-100 text-red-700 border-red-300';
+        return 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/30';
       case 'trends':
-        return 'bg-purple-100 text-purple-700 border-purple-300';
+        return 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30';
       default:
-        return 'bg-gray-100 text-gray-700 border-gray-300';
+        return 'bg-muted text-foreground border-border';
     }
   };
 
@@ -89,8 +93,8 @@ export function InsightsAIHelper({ stats, currentTimeRange }: InsightsAIHelperPr
               </div>
               <div>
                 <CardTitle className="text-lg">AI Climate Analyst</CardTitle>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Ask me to explain any climate statistics
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Grounded in live ISI data tools &amp; REMA 2018 context
                 </p>
               </div>
             </div>
@@ -102,24 +106,22 @@ export function InsightsAIHelper({ stats, currentTimeRange }: InsightsAIHelperPr
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {/* Context Info */}
           {stats && (
-            <div className="bg-muted rounded-lg p-3 text-sm">
-              <p className="font-medium mb-1">Current Data Summary:</p>
-              <ul className="text-xs text-muted-foreground space-y-1">
-                <li>• Time Range: Last {currentTimeRange} days</li>
+            <div className="bg-muted rounded-lg p-3 text-sm space-y-1">
+              <p className="font-medium text-xs">Displayed Snapshot ({districtShort}):</p>
+              <ul className="text-xs text-muted-foreground space-y-0.5">
+                <li>• Observation Window: Last {currentTimeRange} days (NASA POWER)</li>
                 <li>• Avg Temperature: {stats.temperature?.average?.toFixed(1)}°C</li>
-                <li>• Total Rainfall: {stats.precipitation?.total?.toFixed(1)}mm</li>
-                <li>• Temperature Trend: {stats.temperature?.trend}</li>
+                <li>• Total Rainfall: {stats.precipitation?.total?.toFixed(1)} mm</li>
+                <li>• Temperature Direction: {stats.temperature?.trend}</li>
               </ul>
             </div>
           )}
 
-          {/* Quick Questions */}
           <div>
-            <p className="text-sm font-medium mb-3 flex items-center gap-2">
+            <p className="text-sm font-medium mb-2.5 flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-purple-600" />
-              Quick Questions
+              Grounded Analysis Prompts
             </p>
             <div className="grid grid-cols-1 gap-2">
               {quickQuestions.map((q, idx) => {
@@ -128,20 +130,19 @@ export function InsightsAIHelper({ stats, currentTimeRange }: InsightsAIHelperPr
                   <Button
                     key={idx}
                     variant="outline"
-                    className={`justify-start text-left h-auto py-3 hover:shadow-md transition-all ${getCategoryColor(
+                    className={`justify-start text-left h-auto py-2.5 hover:shadow-md transition-all ${getCategoryColor(
                       q.category
-                    )} border`}
+                    )} border whitespace-normal`}
                     onClick={() => handleQuickQuestion(q.question)}
                   >
                     <Icon className="h-4 w-4 mr-2 flex-shrink-0" />
-                    <span className="text-xs">{q.question}</span>
+                    <span className="text-xs leading-snug">{q.question}</span>
                   </Button>
                 );
               })}
             </div>
           </div>
 
-          {/* Custom Question */}
           <Button
             onClick={() => setShowChat(true)}
             className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
@@ -155,7 +156,7 @@ export function InsightsAIHelper({ stats, currentTimeRange }: InsightsAIHelperPr
   }
 
   return (
-    <Card className="shadow-lg h-[600px]">
+    <Card className="shadow-lg h-[620px]">
       <CardContent className="p-0 h-full">
         <div className="relative h-full">
           <Button

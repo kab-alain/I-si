@@ -2,7 +2,7 @@
 
 ISI App is an academic Rwanda Environment Management Authority (REMA) case study supporting environmental monitoring, current physical hazard screening, GIS visualization, dashboards/reports and adaptation planning. ISI is not an official meteorological forecasting service or national disaster warning authority, and ISI screening models are not REMA operational systems.
 
-See [Phase 2 implementation and security report](docs/phase-2-rema-alignment.md) for authentication and access controls, [Phase 3 environmental assessment report](docs/phase-3-environmental-assessment.md) for current environmental data integration, and [Phase 4 predictive risk analysis report](docs/phase-4-predictive-risk-analysis.md) for the distinct 7-day flood and 30-day drought predictive workflows, chronological zero-leakage evaluation against baselines, equations, and limitations.
+See [Phase 2 implementation and security report](docs/phase-2-rema-alignment.md) for authentication and access controls, [Phase 3 environmental assessment report](docs/phase-3-environmental-assessment.md) for current environmental data integration, [Phase 4 predictive risk analysis report](docs/phase-4-predictive-risk-analysis.md) for the distinct 7-day flood and 30-day drought predictive workflows, and [Phase 5 GIS, dashboards, reporting, and AI grounding report](docs/phase-5-gis-dashboards-reporting.md) for administrative map layers, district filtering, current-vs-future risk comparisons, analytical reports, and grounded AI Chat verification.
 
 ## Video Demo
 
@@ -15,8 +15,9 @@ See [Phase 2 implementation and security report](docs/phase-2-rema-alignment.md)
 - **Distinct Experimental Future Predictions (`/api/predictions`, `analysisType: 'prediction'`)**: Separate hazard-specific workflows with chronologically evaluated skill:
   - **7-Day Flood Prediction (`ISI-flood-predict-7d-v1`)**: Combines Open-Meteo 7-day NWP precipitation forecasts, antecedent 7-day NASA POWER rainfall, and 1991–2020 climatology (plus contextual GloFAS v4 river discharge, Copernicus DEM GLO-90 terrain, and Sentinel-2 L2A indices). Held-out test (`2025-07`–`2026-11`, $n=2,490$ across 5 provinces): RMSE `0.1883`, `+30.0%` MSE skill vs climatology, `+40.8%` vs persistence.
   - **30-Day Drought Prediction (`ISI-drought-predict-30d-v1`)**: Predicts strictly-future 30-day meteorological drought (`Days +1..+30`) alongside a 60-day cumulative drought trajectory ending Day `+30`, using antecedent 30-day NASA POWER drought state, 7-day NWP rainfall deficit, thermal anomaly stress, and 1991–2020 seasonal rainfall (plus contextual Days +8..+15 NWP, ECMWF SEAS5 Days +17..+30 ensemble, and Sentinel-2 L2A). Held-out test (`2025-07`–`2026-10`, $n=2,405$): strictly-future 30d RMSE `0.2703` (`+14.6%` vs climatology, `+48.2%` vs persistence); cumulative 60d RMSE `0.1897` (`+53.6%` vs climatology, `+30.9%` vs persistence, F1 `0.703`).
-- **Interactive GIS Visualization**: Mapbox GL JS map with NASA GIBS and configured Sentinel Hub imagery overlays, location selection and assessment side panel.
-- **Historical & Auxiliary Insights**: NASA POWER multi-day/multi-year charts and Open-Meteo Historical Archive threshold exceedances. Standardized SPI/SPEI/PDSI are withheld until a 30-year monthly reference distribution pipeline is integrated.
+- **Interactive GIS Visualization (`/map` & `/api/boundaries/districts`)**: Mapbox GL JS map featuring Rwanda's 30 ADM2 district boundaries (geoBoundaries 2012, CC BY 4.0), mutually exclusive REMA 2018 Table 3.12 historical exposure and vulnerability choropleth layers, Rwanda-applicable NASA GIBS satellite layers (with corrected AIRS daily precipitation and MODIS static water mask metadata/legends), configured Sentinel Hub WMTS layers, Province/District geographical filtering, hover baseline tooltips, and a docked panel comparing current assessments against experimental future predictions.
+- **Geographical Insights Dashboard (`/insights`)**: Province and 30-district geographical filter driving historical NASA POWER observation charts, five-province benchmark comparison, current environmental assessment, 7-day flood and 30-day drought predictions, side-by-side Current vs Future Risk Change comparison, Sentinel-2 L2A satellite indicators, and Open-Meteo Archive threshold exceedances. Standardized SPI/SPEI/PDSI remain withheld until a 30-year monthly reference distribution pipeline is integrated.
+- **Analytical Reporting & Grounded AI Chat**: Exportable printable PDF/HTML, CSV, and JSON analytical reports with hazard scope filtering (`combined`, `flood`, `drought`), region/province metadata, analytical windows/horizons, data sources & spatial resolutions, methodology equations, itemized contributing factors, separate REMA 2018 vulnerability baseline, and limitations. AI Chat resolves all 30 Rwanda districts and strictly enforces five-category separation and anti-fabrication guardrails.
 
 ## Active Data Sources & Resolutions
 
@@ -74,6 +75,7 @@ npx tsc --noEmit --incremental false
 npm run build
 node --test tests/phase3-environmental-assessment.mjs
 node --test tests/phase4-predictive-analysis.mjs
+node --test tests/phase5-gis-dashboards-reporting.mjs
 ```
 
 ## Error & Missing-Data Handling
