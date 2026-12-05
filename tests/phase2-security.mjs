@@ -112,7 +112,7 @@ try {
     await check('anonymous access denied ' + path, request('/api/'+path,method),401);
   }
   await check('scheduler fails closed', request('/api/notifications/send','POST'),401);
-  await check('admin self-registration denied', request('/api/auth/signup','POST',{...publicUser,role:'admin'}),400);
+  await check('admin self-registration denied', request('/api/auth/signup','POST',{...publicUser,role:'admin'}),403);
   await check('public registration', request('/api/auth/signup','POST',publicUser),201);
   const analyst = {...publicUser, role:'analyst',organization:'Test organization'};
   const registered = await check('analyst registration', request('/api/auth/signup','POST',analyst),201);

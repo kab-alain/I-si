@@ -51,7 +51,12 @@ interface DbAlertRow {
 function toIsoDate(value: string | Date | null | undefined): string | null {
   if (!value) return null;
   if (typeof value === 'string') return value.slice(0, 10);
-  return value.toISOString().slice(0, 10);
+  // node-postgres parses PostgreSQL DATE columns into local-midnight Date instances.
+  // Formatting with local calendar parts preserves the exact YYYY-MM-DD date in positive UTC offsets (e.g. CAT UTC+2).
+  const y = value.getFullYear();
+  const m = String(value.getMonth() + 1).padStart(2, '0');
+  const d = String(value.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 function toIsoTimestamp(value: string | Date | null | undefined): string | null {
