@@ -12,7 +12,7 @@ export default function ReferencesPage() {
           <div className="text-center space-y-3">
             <h1 className="text-4xl font-bold">References</h1>
             <p className="text-lg text-muted-foreground">
-              Sources and methods for the REMA environmental decision-support case study.
+              Sources, data licenses, screening methods and limitations for the REMA environmental decision-support case study.
             </p>
           </div>
 
@@ -20,18 +20,18 @@ export default function ReferencesPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Database className="h-5 w-5" />
-                Data Sources
+                Active Environmental Data Sources
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div>
-                  <h3 className="font-semibold text-base">NASA POWER</h3>
+                  <h3 className="font-semibold text-base">NASA POWER (Daily &amp; 1991–2020 Climatology)</h3>
                   <p className="text-sm text-muted-foreground">
-                    Prediction of Worldwide Energy Resources - Meteorological and solar data
+                    Daily precipitation (<code>PRECTOTCORR</code>, mm/day) and 2 m air temperature (<code>T2M</code>, °C) on Local Solar Time (LST) days, paired with 1991–2020 MERRA-2 monthly climatologies. Native meteorological grid: 0.5° latitude × 0.625° longitude (~55 × 69 km), typically ~2–5 days behind real time via GEOS-IT/MERRA-2.
                   </p>
                   <a
-                    href="https://power.larc.nasa.gov"
+                    href="https://power.larc.nasa.gov/docs/methodology/data/sources_meteorology/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-sm text-primary hover:underline flex items-center gap-1 mt-1"
@@ -42,44 +42,12 @@ export default function ReferencesPage() {
                 </div>
 
                 <div>
-                  <h3 className="font-semibold text-base">CHIRPS</h3>
+                  <h3 className="font-semibold text-base">Open-Meteo Elevation (Copernicus DEM GLO-90) &amp; Weather APIs</h3>
                   <p className="text-sm text-muted-foreground">
-                    Climate Hazards Group InfraRed Precipitation with Station data
+                    Point elevation (m) and 5-point ±0.001° (~222 m span) centred finite-difference slope/aspect from Copernicus DEM GLO-90 (~90 m, 3 arc-second grid), plus Open-Meteo Historical Archive (ERA5/IFS) and 16-day agro-weather forecast (FAO ET0 and modelled 0–1 cm soil moisture). CC BY 4.0 (non-commercial) with Open-Meteo and Copernicus attribution.
                   </p>
                   <a
-                    href="https://www.chc.ucsb.edu/data/chirps"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm text-primary hover:underline flex items-center gap-1 mt-1"
-                  >
-                    <LinkIcon className="h-3 w-3" />
-                    chc.ucsb.edu/data/chirps
-                  </a>
-                </div>
-
-                <div>
-                  <h3 className="font-semibold text-base">Sentinel Hub</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Sentinel-2 satellite imagery and vegetation indices
-                  </p>
-                  <a
-                    href="https://www.sentinel-hub.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm text-primary hover:underline flex items-center gap-1 mt-1"
-                  >
-                    <LinkIcon className="h-3 w-3" />
-                    sentinel-hub.com
-                  </a>
-                </div>
-
-                <div>
-                  <h3 className="font-semibold text-base">Open-Meteo</h3>
-                  <p className="text-sm text-muted-foreground">
-                    External archive, forecast and elevation products
-                  </p>
-                  <a
-                    href="https://open-meteo.com"
+                    href="https://open-meteo.com/en/docs/elevation-api"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-sm text-primary hover:underline flex items-center gap-1 mt-1"
@@ -90,18 +58,50 @@ export default function ReferencesPage() {
                 </div>
 
                 <div>
-                  <h3 className="font-semibold text-base">NISR AGOL Geospatial Data</h3>
+                  <h3 className="font-semibold text-base">Sentinel Hub Statistical API (Sentinel-2 L2A)</h3>
                   <p className="text-sm text-muted-foreground">
-                    National Institute of Statistics of Rwanda - Geospatial reference for the sector-office point directory
+                    Masked reflectance means for NDVI, NDWI (McFeeters) and NDMI over a 22 × 22 grid (~20 m spacing, 0.004° × 0.004° EPSG:4326 box), requiring Sentinel-2 SCL clear-sky classes [4, 5, 6] and ≥50% valid pixels within the past 30 days. Requires server OAuth credentials; withheld when unconfigured, cloudy or failed.
                   </p>
                   <a
-                    href="https://geospatial-open-data-site-nisrgis.hub.arcgis.com/"
+                    href="https://docs.sentinel-hub.com/api/latest/api/statistical/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-sm text-primary hover:underline flex items-center gap-1 mt-1"
                   >
                     <LinkIcon className="h-3 w-3" />
-                    statistics.gov.rw
+                    docs.sentinel-hub.com
+                  </a>
+                </div>
+
+                <div>
+                  <h3 className="font-semibold text-base">Rwanda ADM2 Boundaries &amp; REMA 2018 District Context</h3>
+                  <p className="text-sm text-muted-foreground">
+                    30 Rwanda district polygons from Open Data Rwanda via geoBoundaries gbOpen RWA ADM2 (2012 representation, simplified, CC BY 4.0), joined with REMA (2018) <em>Assessment of Climate Change Vulnerability in Rwanda</em> Table 3.12 district-level exposure and vulnerability indices. Displayed strictly as dated historical district context separate from current physical hazard.
+                  </p>
+                  <a
+                    href="https://www.geoboundaries.org/api/current/gbOpen/RWA/ADM2/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-primary hover:underline flex items-center gap-1 mt-1"
+                  >
+                    <LinkIcon className="h-3 w-3" />
+                    geoboundaries.org (RWA ADM2)
+                  </a>
+                </div>
+
+                <div>
+                  <h3 className="font-semibold text-base">CHIRPS &amp; OpenTopography (Not Active in Current Assessment)</h3>
+                  <p className="text-sm text-muted-foreground">
+                    CHIRPS (0.05° gridded rainfall) is documented as a candidate higher-resolution precipitation input for later phases, not active in Phase 3. OpenTopography GeoTIFF raster decoding is disabled; point terrain uses Open-Meteo Copernicus DEM GLO-90.
+                  </p>
+                  <a
+                    href="https://www.chc.ucsb.edu/data"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-primary hover:underline flex items-center gap-1 mt-1"
+                  >
+                    <LinkIcon className="h-3 w-3" />
+                    chc.ucsb.edu/data
                   </a>
                 </div>
               </div>
@@ -112,35 +112,35 @@ export default function ReferencesPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5" />
-                Methodology
+                Provisional Screening Methodology &amp; Limitations
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div>
-                <h3 className="font-semibold text-base">Risk Assessment</h3>
+                <h3 className="font-semibold text-base">Current Rainfall-Driven Flood Screen (ISI-hazard-screen-v1)</h3>
                 <p className="text-sm text-muted-foreground">
-                  Current scores summarize physical hazard indicators. Exposure and dated vulnerability information are needed to assess community risk.
+                  Provisional, unvalidated 0–1 screen combining 7-day peak daily rainfall against a 50 mm/day benchmark (weight 0.5) and 7-day accumulated rainfall against a 100 mm benchmark (weight 0.5). Requires 7 consecutive valid daily NASA POWER observations within 10 days of the query date; returns unavailable (null) when data is missing or stale.
                 </p>
               </div>
 
               <div>
-                <h3 className="font-semibold text-base">Drought Detection</h3>
+                <h3 className="font-semibold text-base">Current Meteorological Drought Screen (ISI-hazard-screen-v1)</h3>
                 <p className="text-sm text-muted-foreground">
-                  The dashboard compares recent rainfall with an earlier period and a temperature reference. Missing inputs can currently produce fallback scores.
+                  Provisional, unvalidated 0–1 screen combining 30-day rainfall shortfall relative to day-weighted 1991–2020 monthly climatology (weight 0.8) and 30-day mean temperature anomaly scaled to +3 °C (weight 0.2). Requires 30 consecutive paired daily rainfall and temperature observations and a positive seasonal reference; returns unavailable (null) otherwise. Standardized SPI, SPEI and PDSI are withheld until a 30-year monthly distribution pipeline is integrated.
                 </p>
               </div>
 
               <div>
-                <h3 className="font-semibold text-base">Flood Risk</h3>
+                <h3 className="font-semibold text-base">Future Flood &amp; Drought Prediction</h3>
                 <p className="text-sm text-muted-foreground">
-                  The dashboard combines recent rainfall, elevation and slope. Future flood and drought estimates use experimental methods whose predictive skill has yet to be established.
+                  Forward 30-day flood and drought prediction displays are marked unavailable in the active interface pending Phase 4 integration of numerical meteorological forecasts and skill verification.
                 </p>
               </div>
 
               <div>
-                <h3 className="font-semibold text-base">Vegetation Health</h3>
+                <h3 className="font-semibold text-base">Optical Indices &amp; Point Terrain</h3>
                 <p className="text-sm text-muted-foreground">
-                  Numeric vegetation and moisture series include prototype-generated values. Configured imagery layers are separate provider products.
+                  Sentinel-2 L2A NDVI, NDWI and NDMI reflect the latest cloud-screened scene within 30 days (not continuous daily telemetry); land-cover classes and direct field soil-moisture probes are unavailable. Local slope is a 5-point ±0.001° (~222 m) derivative on a 90 m DEM, not a catchment or field terrain survey.
                 </p>
               </div>
             </CardContent>
@@ -179,7 +179,7 @@ export default function ReferencesPage() {
                 <div>
                   <h3 className="font-semibold text-base">API Integration</h3>
                   <p className="text-sm text-muted-foreground">
-                    Next.js server routes, provider adapters and browser queries
+                    Next.js server routes, authenticated assessment and provider adapters
                   </p>
                 </div>
               </div>
@@ -192,9 +192,11 @@ export default function ReferencesPage() {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground">
-                REMA is the sole case study for this academic platform. Its 2018 district vulnerability assessment provides dated context for adaptation planning. ISI estimates are experimental. Consult Meteo Rwanda for official meteorological forecasts and competent authorities for disaster warnings.
-                {' '}<a className="text-primary underline" href="https://www.rema.gov.rw/about/overview">REMA mandate</a>
-                {' · '}<a className="text-primary underline" href="https://rema.gov.rw/fileadmin/templates/Documents/rema_doc/Reports_Updated/2018%20Assessment%20of%20climate%20change%20vulnerability%20in%20Rwanda.pdf">2018 vulnerability assessment</a>
+                REMA is the sole institutional case study for this academic platform. Its 2018 district vulnerability assessment (Table 3.12) provides dated historical context for adaptation planning and is displayed separately from current physical hazard screening. ISI screening models belong to the ISI research project and are not REMA operational systems. Consult Meteo Rwanda for official meteorological forecasts and competent national authorities for disaster warnings.
+                {' '}
+                <a className="text-primary underline" href="https://www.rema.gov.rw/about/overview" target="_blank" rel="noopener noreferrer">
+                  REMA mandate
+                </a>
               </p>
             </CardContent>
           </Card>

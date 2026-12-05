@@ -31,7 +31,7 @@ export function normalizeRiskLevel(level: string): RiskLevel {
   const lower = level.toLowerCase();
   if (lower === 'extreme') return 'extreme';
   if (lower === 'high') return 'high';
-  if (lower === 'medium') return 'medium';
+  if (lower === 'medium' || lower === 'moderate') return 'medium';
   return 'low';
 }
 

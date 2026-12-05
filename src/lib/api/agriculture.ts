@@ -138,36 +138,25 @@ async function fetchPublicAgroMeteo(lat: number, lon: number): Promise<AgroClima
         forecast_days: 16,
         timezone: 'auto'
       },
-      timeout: 2500
+      timeout: 8000
     });
 
     const daily = response.data?.daily;
     const hourly = response.data?.hourly;
 
-    const precipSum16d = daily?.precipitation_sum
-      ? (daily.precipitation_sum as number[]).reduce((a, b) => a + (b || 0), 0)
-      : 25;
-
-    const et0Values = daily?.et0_fao_evapotranspiration as number[] | undefined;
-    const avgEt0 = et0Values && et0Values.length > 0
-      ? et0Values.reduce((a, b) => a + (b || 0), 0) / et0Values.length
-      : 3.5;
-
-    const maxTemps = (daily?.temperature_2m_max as number[]) || [24];
-    const minTemps = (daily?.temperature_2m_min as number[]) || [15];
-    const avgMax = maxTemps.reduce((a, b) => a + b, 0) / maxTemps.length;
-    const avgMin = minTemps.reduce((a, b) => a + b, 0) / minTemps.length;
-
-    const precipProbs = (daily?.precipitation_probability_max as number[]) || [30];
-    const avgPrecipProb = precipProbs.reduce((a, b) => a + b, 0) / precipProbs.length;
-
-    // Soil moisture average from 0-3cm
-    const soilMoistures = (hourly?.soil_moisture_0_to_1cm as number[]) || [];
-    let avgSoilMoisture = 0.35;
-    if (soilMoistures.length > 0) {
-      avgSoilMoisture = soilMoistures.slice(0, 48).reduce((a, b) => a + (b || 0), 0) / Math.min(48, soilMoistures.length);
+    function series(raw: unknown, n:number, low:number, high:number):number[] {
+      if (!Array.isArray(raw) || raw.length<n || !raw.slice(0,n).every(v=>typeof v==='number' && Number.isFinite(v) && v>=low && v<=high)) {
+        throw new Error('Incomplete agro-weather series');
+      }
+      return raw.slice(0,n);
     }
-
+    const sum=(v:number[])=>v.reduce((a,b)=>a+b,0);
+    const precipSum16d=sum(series(daily?.precipitation_sum,16,0,2000));
+    const avgEt0=sum(series(daily?.et0_fao_evapotranspiration,16,0,50))/16;
+    const maxTemps=series(daily?.temperature_2m_max,16,-90,65), minTemps=series(daily?.temperature_2m_min,16,-90,65);
+    const avgMax=sum(maxTemps)/16, avgMin=sum(minTemps)/16;
+    const avgPrecipProb=sum(series(daily?.precipitation_probability_max,16,0,100))/16;
+    const avgSoilMoisture=sum(series(hourly?.soil_moisture_0_to_1cm,48,0,1))/48;
     let soilCat: AgroClimaticMetrics['soilMoistureCategory'] = 'optimal';
     if (avgSoilMoisture > 0.45) soilCat = 'saturated';
     else if (avgSoilMoisture >= 0.28) soilCat = 'optimal';
@@ -187,19 +176,7 @@ async function fetchPublicAgroMeteo(lat: number, lon: number): Promise<AgroClima
         max: parseFloat(Math.max(...maxTemps).toFixed(1))
       }
     };
-  } catch (err) {
-    console.warn('Open-Meteo agro weather API query fallback:', err);
-    // Robust realistic fallback for Rwanda
-    return {
-      faoEvapotranspirationMmDay: 3.8,
-      soilMoistureIndex: 0.32,
-      soilMoistureCategory: 'optimal',
-      precipitationProbability: 40,
-      shortTermRainSum16d: 38.5,
-      averageTemperature: 21.5,
-      tempRange: { min: 14.5, max: 27.0 }
-    };
-  }
+  } catch { throw new Error('Agro-weather inputs unavailable'); }
 }
 
 /**
@@ -379,7 +356,7 @@ function buildFarmerAdvisory(
   ndvi: number
 ): FarmingAdvisory {
   const isWet = metrics.shortTermRainSum16d > 60 || metrics.soilMoistureCategory === 'saturated';
-  const isDry = metrics.shortTermRainSum16d < 25 || metrics.soilMoistureCategory === 'dry';
+  const isDry = metrics.shortTermRainSum16d < 25 || metrics.soilMoistureCategory === 'dry' || metrics.soilMoistureCategory === 'critically_dry';
 
   const landPrep: string[] = [];
   const soilWater: string[] = [];
@@ -445,91 +422,11 @@ function buildFarmerAdvisory(
 /**
  * Synchronous agriculture recommendations with Rwanda baseline metrics
  */
-export function getAgricultureRecommendationsSync(
-  params: AgricultureInputParams
-): AgricultureRecommendationResult {
-  const { latitude, longitude, elevation = 1500, ndvi = 0.45, recentRainfallMm, averageTemp } = params;
-
-  // 1. Identify agro-ecological zone
-  const zone = resolveAgroEcologicalZone(latitude, longitude, elevation);
-
-  // 2. Synthesize baseline agro-meteorological metrics
-  const shortTermRain = recentRainfallMm !== undefined ? recentRainfallMm * 2 : 38.5;
-  const avgTemp = averageTemp ?? (23 - ((elevation - 1300) / 1000) * 5.5);
-  let soilCat: AgroClimaticMetrics['soilMoistureCategory'] = 'optimal';
-  if (shortTermRain > 60) soilCat = 'saturated';
-  else if (shortTermRain < 18) soilCat = 'dry';
-
-  const metrics: AgroClimaticMetrics = {
-    faoEvapotranspirationMmDay: 3.8,
-    soilMoistureIndex: shortTermRain > 40 ? 0.40 : 0.32,
-    soilMoistureCategory: soilCat,
-    precipitationProbability: shortTermRain > 30 ? 55 : 35,
-    shortTermRainSum16d: parseFloat(shortTermRain.toFixed(1)),
-    averageTemperature: parseFloat(avgTemp.toFixed(1)),
-    tempRange: {
-      min: parseFloat((avgTemp - 5.5).toFixed(1)),
-      max: parseFloat((avgTemp + 5.5).toFixed(1))
-    }
-  };
-
-  // 3. Interpret vegetation health
-  const ndviVal = ndvi !== null && ndvi !== undefined ? ndvi : 0.45;
-  let healthStatus: AgricultureRecommendationResult['vegetationCondition']['healthStatus'] = 'good';
-  let biomassStatus = 'Healthy vegetative biomass with standard photosynthetic activity.';
-  let coverType = 'Active agricultural cropland & mixed agroforestry';
-
-  if (ndviVal >= 0.65) {
-    healthStatus = 'excellent';
-    biomassStatus = 'Dense, vigorous canopy with peak photosynthetic activity.';
-    coverType = 'Dense perennial crops, tea plantations, or protected forest canopy';
-  } else if (ndviVal >= 0.45) {
-    healthStatus = 'good';
-    biomassStatus = 'Robust vegetative cover; satisfactory biomass accumulation.';
-    coverType = 'Established crops, banana groves, and agroforestry plots';
-  } else if (ndviVal >= 0.30) {
-    healthStatus = 'moderate';
-    biomassStatus = 'Moderate biomass; early vegetative phase or mild moisture limitation.';
-    coverType = 'Emerging seasonal crops, mixed smallholdings';
-  } else if (ndviVal >= 0.15) {
-    healthStatus = 'stressed';
-    biomassStatus = 'Low biomass; signs of moisture stress or harvested bare land.';
-    coverType = 'Dry rangeland, post-harvest plots, or sparse scrubland';
-  } else {
-    healthStatus = 'critical';
-    biomassStatus = 'Critically depressed biomass; high risk of barren degradation.';
-    coverType = 'Exposed soil, degraded land, or built-up area';
-  }
-
-  // 4. Build tailored crop recommendations
-  const recommendedCrops = buildCropRecommendations(zone, metrics, elevation, ndviVal);
-
-  // 5. Build farmer advisory checklist
-  const advisory = buildFarmerAdvisory(zone, metrics, elevation, ndviVal);
-
-  return {
-    agroEcologicalZone: zone,
-    vegetationCondition: {
-      ndviScore: parseFloat(ndviVal.toFixed(3)),
-      healthStatus,
-      biomassStatus,
-      coverType
-    },
-    metrics,
-    recommendedCrops,
-    advisory,
-    timestamp: new Date().toISOString(),
-    dataSource: 'Open-Meteo Agro Weather API, NASA POWER & Rwanda MINAGRI / FAO Agro-Ecological Dataset'
-  };
-}
-
-/**
- * Main public entry point: Get comprehensive agricultural recommendations
- */
 export async function getAgricultureRecommendations(
   params: AgricultureInputParams
 ): Promise<AgricultureRecommendationResult> {
-  const { latitude, longitude, elevation = 1500, ndvi = 0.45 } = params;
+  const { latitude, longitude, elevation, ndvi } = params;
+  if (elevation == null || !Number.isFinite(elevation) || ndvi == null || !Number.isFinite(ndvi) || Math.abs(ndvi)>1) throw new Error('Terrain and vegetation measurements required');
 
   // 1. Identify agro-ecological zone
   const zone = resolveAgroEcologicalZone(latitude, longitude, elevation);
@@ -538,7 +435,7 @@ export async function getAgricultureRecommendations(
   const metrics = await fetchPublicAgroMeteo(latitude, longitude);
 
   // 3. Interpret vegetation health
-  const ndviVal = ndvi !== null && ndvi !== undefined ? ndvi : 0.45;
+  const ndviVal = ndvi;
   let healthStatus: AgricultureRecommendationResult['vegetationCondition']['healthStatus'] = 'good';
   let biomassStatus = 'Healthy vegetative biomass with standard photosynthetic activity.';
   let coverType = 'Active agricultural cropland & mixed agroforestry';
@@ -583,6 +480,6 @@ export async function getAgricultureRecommendations(
     recommendedCrops,
     advisory,
     timestamp: new Date().toISOString(),
-    dataSource: 'Open-Meteo Agro Weather API, NASA POWER & Rwanda MINAGRI / FAO Agro-Ecological Dataset'
+    dataSource: 'Open-Meteo 16-day Agro-Weather Forecast (FAO ET0, modelled 0–1 cm soil moisture), Copernicus DEM GLO-90 elevation, Sentinel-2 L2A NDVI & Rwanda agro-ecological rules'
   };
 }

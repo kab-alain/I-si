@@ -187,31 +187,14 @@ async function fetchTemperatureData(
  * Fetch NDVI from Sentinel Hub
  */
 async function fetchNDVI(): Promise<number | null> {
-  try {
-
-    // For now, return mock NDVI value
-    // In production, parse actual Sentinel Hub response
-    const mockNDVI = 0.3 + Math.random() * 0.5; // 0.3-0.8 (typical for Rwanda)
-    return mockNDVI;
-  } catch (error) {
-    console.error('[DroughtRisk] Error fetching NDVI:', error);
-    return null;
-  }
+  return null; // This legacy calculation has no validated spectral sample.
 }
 
 /**
  * Fetch NDWI from Sentinel Hub
  */
 async function fetchNDWI(): Promise<number | null> {
-  try {
-    // NDWI = (Green - NIR) / (Green + NIR)
-    // For now, return mock value
-    const mockNDWI = 0.1 + Math.random() * 0.3; // 0.1-0.4 (typical for vegetated areas)
-    return mockNDWI;
-  } catch (error) {
-    console.error('[DroughtRisk] Error fetching NDWI:', error);
-    return null;
-  }
+  return null; // This legacy calculation has no validated spectral sample.
 }
 
 /**

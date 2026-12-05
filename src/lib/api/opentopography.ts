@@ -188,60 +188,9 @@ export class OpenTopographyAPI {
    * @param buffer - ArrayBuffer containing GeoTIFF data
    * @returns Parsed elevation data
    */
-  private async parseGeoTIFF(data: any): Promise<ElevationData> {
-    // Mock implementation with more realistic Rwanda terrain data
-    // In production, use geotiff.js library to parse actual TIFF data
-    // npm install geotiff
-
-    // Using geotiff library:
-    // import { fromArrayBuffer } from 'geotiff';
-    // const tiff = await fromArrayBuffer(_buffer);
-    // const image = await tiff.getImage();
-    // const data = await image.readRasters();
-
-    void data; // Placeholder decoder; no measured terrain values are derived here.
-
-    // Generate realistic elevation data for Rwanda
-    // Rwanda elevation ranges from ~900m (Lake Kivu shores) to ~4500m (Volcanoes)
-    // Most populated areas: 1400-1800m
-    
-    const size = 5; // 5x5 grid for performance
-    let min = Infinity;
-    let max = -Infinity;
-    let sum = 0;
-    let count = 0;
-
-    for (let i = 0; i < size; i++) {
-      data[i] = [];
-      for (let j = 0; j < size; j++) {
-        // Generate elevation with some variance (typical inhabited areas)
-        const baseElevation = 1500; // Typical Rwanda elevation
-        const variance = 300; // ±300m variance
-        const value = baseElevation + (Math.random() - 0.5) * variance * 2;
-
-        data[i][j] = value;
-        min = Math.min(min, value);
-        max = Math.max(max, value);
-        sum += value;
-        count++;
-      }
-    }
-
-    const mean = sum / count;
-    const variance = data.reduce((acc: any, row: any[]) => {
-      return acc + row.reduce((rowAcc, val) => rowAcc + Math.pow(val - mean, 2), 0);
-    }, 0) / count;
-
-    return {
-      min,
-      max,
-      mean,
-      stdDev: Math.sqrt(variance),
-      values: data
-    };
+  private async parseGeoTIFF(buffer: ArrayBuffer): Promise<ElevationData> {
+    if (!buffer.byteLength) throw new Error('Empty terrain raster');
+    throw new Error('GeoTIFF sample decoding unavailable. Use the DEM elevation adapter for point terrain.');
   }
-
 }
-
-// Singleton instance
 export const openTopographyAPI = new OpenTopographyAPI();

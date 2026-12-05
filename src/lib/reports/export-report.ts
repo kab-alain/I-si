@@ -411,6 +411,6 @@ function downloadBlob(blob: Blob, filename: string): void {
 }
 
 export function summarizeAssessment(floodRisk: number | null, droughtRisk: number | null): string {
-  return 'Current flood indicator: ' + formatScore(floodRisk) + '. Current drought indicator: ' +
-    formatScore(droughtRisk) + '. Screening scores can include prototype fallback inputs.';
+  return 'Current flood screen: ' + formatScore(floodRisk) + '. Current drought screen: ' +
+    formatScore(droughtRisk) + '. Provisional physical hazard screening only; null values indicate unavailable or incomplete observations.';
 }

@@ -2,19 +2,19 @@
   "dataSources": [
     {
       "name": "NASA POWER",
-      "fullName": "NASA Prediction Of Worldwide Energy Resources",
+      "fullName": "NASA Prediction Of Worldwide Energy Resources (MERRA-2 / GEOS-IT)",
       "type": "weather/climate",
       "url": "https://power.larc.nasa.gov",
       "parameters": [
         {
           "name": "PRECTOTCORR",
-          "description": "Precipitation Corrected",
+          "description": "Precipitation Corrected (Local Solar Time daily)",
           "unit": "mm/day",
           "typical": "0-50 mm/day"
         },
         {
           "name": "T2M",
-          "description": "Temperature at 2 Meters",
+          "description": "Temperature at 2 Meters (Local Solar Time daily)",
           "unit": "°C",
           "typical": "15-30°C for Rwanda"
         },
@@ -37,67 +37,64 @@
           "typical": "50-90% for Rwanda"
         },
         {
-          "name": "WS2M",
-          "description": "Wind Speed at 2 Meters",
+          "name": "WS10M",
+          "description": "Wind Speed at 10 Meters",
           "unit": "m/s",
           "typical": "0-10 m/s for Rwanda"
         }
       ],
-      "resolution": "0.5° x 0.5° (approximately 55km)",
+      "resolution": "0.5° latitude × 0.625° longitude (~55 × 69 km native meteorological grid)",
       "coverage": "Global",
-      "updateFrequency": "Daily",
-      "availability": "1981 to present (near real-time)",
-      "dataLatency": "1-2 days",
+      "updateFrequency": "Daily (1991–2020 monthly climatology available)",
+      "availability": "1981 to near present",
+      "dataLatency": "~2–5 days (GEOS-IT near real-time; ~3 weeks MERRA-2)",
       "useCases": [
+        "Current meteorological hazard screening (provisional)",
         "Historical weather analysis",
         "Climate trend detection",
-        "Agricultural planning",
-        "Drought assessment",
-        "Temperature monitoring"
+        "Drought anomaly screening against 1991–2020 monthly climatology"
       ]
     },
     {
-      "name": "SRTM",
-      "fullName": "Shuttle Radar Topography Mission",
+      "name": "Open-Meteo Elevation (Copernicus DEM GLO-90)",
+      "fullName": "Open-Meteo Elevation API backed by Copernicus DEM GLO-90",
       "type": "elevation/terrain",
-      "url": "https://srtm.csi.cgiar.org",
+      "url": "https://open-meteo.com/en/docs/elevation-api",
       "parameters": [
         {
           "name": "Elevation",
-          "description": "Height above sea level",
-          "unit": "meters",
-          "typical": "950-4507m for Rwanda"
+          "description": "Point ground elevation above sea level",
+          "unit": "m",
+          "typical": "950-4507 m for Rwanda"
         },
         {
-          "name": "Slope",
-          "description": "Terrain slope angle",
+          "name": "Local Slope",
+          "description": "5-point centred finite-difference gradient (±0.001°, ~222 m span)",
           "unit": "degrees",
           "typical": "0-45° for Rwanda"
         },
         {
-          "name": "Aspect",
-          "description": "Direction of slope face",
+          "name": "Downslope Aspect",
+          "description": "Compass azimuth clockwise from north (null if flat)",
           "unit": "degrees",
           "typical": "0-360°"
         }
       ],
-      "resolution": "30m (1 arc-second)",
-      "coverage": "Global (between 60°N and 56°S)",
-      "updateFrequency": "Static",
-      "availability": "2000 (mission data)",
+      "resolution": "~90 m (3 arc-second global DEM)",
+      "coverage": "Global",
+      "updateFrequency": "Static (2021 Copernicus DEM release)",
+      "availability": "Static DEM via public API (CC BY 4.0 non-commercial)",
       "dataLatency": "N/A (static dataset)",
       "useCases": [
-        "Flood risk assessment",
-        "Landslide prediction",
-        "Agricultural suitability",
-        "Water flow modeling",
-        "Infrastructure planning"
+        "Point elevation lookup",
+        "Local finite-difference terrain gradient context",
+        "Agro-ecological elevation band classification"
       ]
     },
     {
-      "name": "Open-Meteo",
-      "fullName": "Open-Meteo Weather API",
-      "type": "weather forecast/historical",
+      "name": "Open-Meteo Weather Archive & Forecast",
+      "fullName": "Open-Meteo Historical Archive (ERA5/IFS) & 16-Day NWP Forecast API",
+      "type": "weather forecast/historical reanalysis",
       "url": "https://open-meteo.com",
       "parameters": [
         {
@@ -107,168 +104,160 @@
           "typical": "15-30°C for Rwanda"
         },
         {
-          "name": "precipitation",
-          "description": "Total precipitation (rain, snow)",
+          "name": "precipitation_sum",
+          "description": "Daily total precipitation",
           "unit": "mm",
-          "typical": "0-100mm for Rwanda"
+          "typical": "0-100 mm/day"
         },
         {
-          "name": "weather_code",
-          "description": "WMO weather code",
-          "unit": "code",
-          "typical": "Various weather conditions"
+          "name": "et0_fao_evapotranspiration",
+          "description": "FAO-56 Penman-Monteith reference evapotranspiration",
+          "unit": "mm/day",
+          "typical": "2-6 mm/day"
         },
         {
-          "name": "relative_humidity_2m",
-          "description": "Relative humidity",
-          "unit": "%",
-          "typical": "40-95% for Rwanda"
-        },
-        {
-          "name": "wind_speed_10m",
-          "description": "Wind speed at 10 meters",
-          "unit": "km/h",
-          "typical": "0-40 km/h for Rwanda"
+          "name": "soil_moisture_0_to_1cm",
+          "description": "Modelled NWP surface soil moisture (not field probe)",
+          "unit": "m³/m³",
+          "typical": "0.1-0.5 m³/m³"
         }
       ],
-      "resolution": "Varies by model (0.25° to 11km)",
+      "resolution": "Varies by underlying model (~11–25 km)",
       "coverage": "Global",
-      "updateFrequency": "Hourly",
-      "availability": "1940-present + 16-day forecast",
-      "dataLatency": "<1 hour",
+      "updateFrequency": "Hourly / Daily",
+      "availability": "1940-present archive + 16-day forecast",
+      "dataLatency": "Archive ~5 days; forecast near real-time",
       "useCases": [
-        "Weather forecasting",
-        "Extreme weather detection",
-        "Real-time monitoring",
-        "Climate analysis",
-        "Agricultural decision-making"
+        "Historical threshold exceedance detection",
+        "Agro-meteorological 16-day screening inputs"
       ]
     },
     {
-      "name": "CHIRPS",
-      "fullName": "Climate Hazards Group InfraRed Precipitation with Station data",
-      "type": "precipitation",
-      "url": "https://www.chc.ucsb.edu/data/chirps",
-      "parameters": [
-        {
-          "name": "precipitation",
-          "description": "Daily/Monthly rainfall estimates",
-          "unit": "mm",
-          "typical": "0-300mm/month for Rwanda"
-        }
-      ],
-      "resolution": "0.05° (approximately 5.5km)",
-      "coverage": "50°S-50°N, all longitudes",
-      "updateFrequency": "Daily/Pentadal/Monthly",
-      "availability": "1981 to near present",
-      "dataLatency": "2-3 weeks",
-      "useCases": [
-        "Drought monitoring",
-        "Flood risk assessment",
-        "Agricultural monitoring",
-        "Climate analysis",
-        "Rainfall trend analysis"
-      ]
-    },
-    {
-      "name": "Sentinel Hub",
-      "fullName": "Copernicus Sentinel Satellite Data",
-      "type": "satellite imagery",
-      "url": "https://www.sentinel-hub.com",
+      "name": "Sentinel Hub Statistical API (Sentinel-2 L2A)",
+      "fullName": "Copernicus Sentinel-2 L2A surface reflectance via Sentinel Hub Statistical API",
+      "type": "optical satellite indices",
+      "url": "https://docs.sentinel-hub.com/api/latest/api/statistical/",
       "parameters": [
         {
           "name": "NDVI",
-          "description": "Normalized Difference Vegetation Index",
-          "unit": "index",
-          "typical": "-1 to 1 (vegetation health)"
+          "description": "(B08 - B04) / (B08 + B04), SCL [4,5,6] clear-sky masked mean",
+          "unit": "dimensionless (-1 to +1)",
+          "typical": "-1 to +1"
         },
         {
           "name": "NDWI",
-          "description": "Normalized Difference Water Index",
-          "unit": "index",
-          "typical": "-1 to 1 (water content)"
+          "description": "(B03 - B08) / (B03 + B08) McFeeters surface water index",
+          "unit": "dimensionless (-1 to +1)",
+          "typical": "-1 to +1"
         },
         {
-          "name": "RGB",
-          "description": "True color imagery",
-          "unit": "reflectance",
-          "typical": "Visual imagery"
+          "name": "NDMI",
+          "description": "(B08 - B11) / (B08 + B11) canopy moisture index",
+          "unit": "dimensionless (-1 to +1)",
+          "typical": "-1 to +1"
         }
       ],
-      "resolution": "10-60m (depends on band)",
-      "coverage": "Global",
-      "updateFrequency": "Every 5 days",
-      "availability": "2015 to present",
-      "dataLatency": "1-3 days",
+      "resolution": "22 × 22 grid (~20 m spacing) over 0.004° × 0.004° (~445 m) AOI",
+      "coverage": "Global (requires server OAuth credentials)",
+      "updateFrequency": "~5-day revisit (cloud-limited)",
+      "availability": "2017 to present (L2A); latest passing scene in 30-day window",
+      "dataLatency": "1–3 days when cloud-free",
       "useCases": [
-        "Land cover mapping",
-        "Agricultural monitoring",
-        "Flood detection",
-        "Deforestation tracking",
-        "Urban expansion monitoring"
+        "Vegetation and canopy moisture screening",
+        "Surface water index monitoring"
+      ]
+    },
+    {
+      "name": "REMA 2018 & geoBoundaries Rwanda ADM2",
+      "fullName": "REMA 2018 District Vulnerability Baseline (Table 3.12) on Open Data Rwanda / geoBoundaries ADM2",
+      "type": "historical administrative vulnerability context",
+      "url": "https://www.geoboundaries.org/api/current/gbOpen/RWA/ADM2/",
+      "parameters": [
+        {
+          "name": "Exposure (E)",
+          "description": "2018 district-level household survey exposure index",
+          "unit": "0-1 index",
+          "typical": "0.311-0.452"
+        },
+        {
+          "name": "Vulnerability (V)",
+          "description": "2018 district-level household survey vulnerability index",
+          "unit": "0-1 index",
+          "typical": "0.444-0.566"
+        }
+      ],
+      "resolution": "30 ADM2 district polygons (2012 representation, simplified, CC BY 4.0)",
+      "coverage": "Rwanda (30 districts)",
+      "updateFrequency": "Static historical baseline (2018)",
+      "availability": "Checked-in local dataset (data/rwanda-districts.json)",
+      "dataLatency": "Historical baseline (2018)",
+      "useCases": [
+        "District attribution of coordinates",
+        "Historical vulnerability context separate from current physical hazard"
+      ]
+    },
+    {
+      "name": "CHIRPS (Candidate — Not Active in Phase 3)",
+      "fullName": "Climate Hazards Group InfraRed Precipitation with Station data",
+      "type": "candidate precipitation dataset",
+      "url": "https://www.chc.ucsb.edu/data",
+      "parameters": [
+        {
+          "name": "precipitation",
+          "description": "Higher-resolution gridded rainfall candidate for future phases",
+          "unit": "mm/day",
+          "typical": "0-300 mm/month"
+        }
+      ],
+      "resolution": "0.05° (~5.5 km)",
+      "coverage": "50°S-50°N",
+      "updateFrequency": "Daily / Pentadal / Monthly",
+      "availability": "Candidate source — not integrated in Phase 3 current assessment",
+      "dataLatency": "Final ~2–3 weeks; prelim ~2 days",
+      "useCases": [
+        "Candidate higher-resolution precipitation input for future calibration (Phase 4+)"
       ]
     }
   ],
   "dataIntegration": {
     "multiSourceAnalysis": [
       {
-        "analysis": "Flood Risk Assessment",
-        "sources": ["NASA POWER (rainfall)", "SRTM (elevation/slope)", "Sentinel Hub (land cover)"],
-        "method": "Combine precipitation data with terrain analysis and satellite imagery"
+        "analysis": "Current Physical Hazard Screening (Provisional)",
+        "sources": ["NASA POWER daily & 1991–2020 climatology", "Open-Meteo Elevation (Copernicus DEM GLO-90)", "Sentinel Hub Statistical API (Sentinel-2 L2A)"],
+        "method": "Provisional ISI-hazard-screen-v1 rainfall and temperature anomaly screening alongside separate point terrain, masked optical indices, and dated REMA 2018 district vulnerability context"
       },
       {
-        "analysis": "Drought Monitoring",
-        "sources": ["NASA POWER (precipitation)", "CHIRPS (rainfall)", "Sentinel Hub (NDVI)"],
-        "method": "Analyze rainfall deficit with vegetation health indicators"
-      },
-      {
-        "analysis": "Agricultural Suitability",
-        "sources": ["NASA POWER (temperature/rainfall)", "SRTM (elevation/slope)", "Sentinel Hub (land use)"],
-        "method": "Evaluate climate conditions with terrain characteristics"
-      },
-      {
-        "analysis": "Extreme Weather Detection",
-        "sources": ["Open-Meteo (forecast)", "NASA POWER (historical)", "CHIRPS (precipitation)"],
-        "method": "Compare current/forecast conditions with historical patterns"
+        "analysis": "Future Flood & Drought Prediction",
+        "sources": ["Pending Phase 4 scientific forecast integration"],
+        "method": "Disabled / marked unavailable in Phase 3 active UI until validated forecast models and skill metrics are established in Phase 4"
       }
     ]
   },
   "dataQuality": {
     "accuracy": {
-      "NASA_POWER": "Good - validated against ground stations",
-      "SRTM": "Excellent - 16m vertical accuracy",
-      "Open-Meteo": "Very Good - ensemble models",
-      "CHIRPS": "Very Good - satellite + station blend",
-      "Sentinel_Hub": "Excellent - high resolution optical"
+      "NASA_POWER": "Coarse global reanalysis/assimilation (~55 × 69 km); suitable for regional screening, not local convective flash floods",
+      "Copernicus_DEM_GLO90": "Global ~90 m DEM; local ~222 m finite-difference slope is point context only",
+      "Open_Meteo": "Reanalysis and NWP forecast models; modelled soil moisture is not a direct field measurement",
+      "Sentinel_Hub": "Clear-sky SCL [4,5,6] masked optical indices requiring >=50% valid pixels; unavailable under cloud cover or without credentials",
+      "REMA_2018": "Dated 2018 district-level household survey baseline; not current exposure or site-specific risk"
     },
     "limitations": {
-      "NASA_POWER": ["Coarse resolution", "Interpolated data", "Not real-time"],
-      "SRTM": ["Static dataset", "Doesn't capture changes", "Vegetation/building interference"],
-      "Open-Meteo": ["Forecast uncertainty", "Model-dependent"],
-      "CHIRPS": ["Delayed availability", "Satellite-based estimates"],
-      "Sentinel_Hub": ["Cloud interference", "Daylight dependent", "Processing complexity"]
+      "NASA_POWER": ["0.5° × 0.625° coarse resolution", "~2–5 day NRT latency", "Day-weighted monthly climatology approximates 30-day normals"],
+      "Copernicus_DEM_GLO90": ["90 m spacing", "5-point ±0.001° slope is not a catchment survey"],
+      "Sentinel_Hub": ["Cloud cover limits availability", "Requires server OAuth credentials", "No land-cover classification or direct soil-moisture probe"],
+      "REMA_2018": ["Dated 2018 baseline", "District-wide aggregate only"]
     }
   },
   "bestPractices": [
     {
-      "practice": "Use multiple sources",
-      "reason": "Cross-validation and comprehensive analysis",
-      "example": "Combine NASA POWER rainfall with CHIRPS for better accuracy"
+      "practice": "Never substitute missing observations with defaults",
+      "reason": "Missing or stale data must be reported as unavailable (null), never as low risk",
+      "example": "Suppress flood and drought screens when NASA POWER lag exceeds 10 days or required days are missing"
     },
     {
-      "practice": "Consider data latency",
-      "reason": "Some sources have delays",
-      "example": "Use Open-Meteo for real-time, NASA POWER for historical"
-    },
-    {
-      "practice": "Understand resolution limits",
-      "reason": "Match data resolution to analysis scale",
-      "example": "SRTM 30m for local analysis, NASA POWER for regional"
-    },
-    {
-      "practice": "Check data availability",
-      "reason": "Not all parameters available for all dates",
-      "example": "Sentinel data may be cloudy, have backup sources"
+      "practice": "Separate physical hazard from vulnerability context",
+      "reason": "REMA 2018 district indices are historical administrative baselines, not current meteorological hazard",
+      "example": "Present ISI-hazard-screen-v1 outputs separately from REMA 2018 Table 3.12 exposure and vulnerability"
     }
   ]
 }

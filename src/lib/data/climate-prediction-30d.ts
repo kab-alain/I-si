@@ -189,7 +189,7 @@ export function calculate30DayClimatePredictionSync(
       dayRange: wk.days,
       expectedRainfallMm: wkRain,
       rainfallProbability: rainProb,
-      projectedAvgTemp: parseFloat((projectedAvgTemp + (Math.random() * 0.8 - 0.4)).toFixed(1)),
+      projectedAvgTemp: parseFloat(projectedAvgTemp.toFixed(1)),
       floodRiskPct,
       droughtRiskPct,
       primaryCondition,

@@ -1,8 +1,8 @@
 /**
- * React Hook: Extreme Weather Events
+ * React Hook: Extreme Weather Threshold Exceedances
  *
- * Fetches REAL extreme weather events using Open-Meteo data
- * with caching support for offline access
+ * Fetches Open-Meteo Historical Archive threshold exceedances with client cache
+ * (only caches successful provider responses, never unavailable error states).
  */
 
 import { useQuery } from '@tanstack/react-query';
@@ -25,35 +25,29 @@ export function useExtremeWeatherEvents({
   enabled = true,
 }: UseExtremeWeatherEventsOptions) {
   return useQuery<ExtremeWeatherResponse>({
-    queryKey: ['extreme-weather-events', lat, lon, startDate, endDate],
+    queryKey: ['extreme-weather-events-v2', lat, lon, startDate, endDate],
     queryFn: async () => {
-      // Try to get from cache first
-      const cacheKey = generateCacheKey('extreme-events', { lat, lon, startDate, endDate });
+      const cacheKey = generateCacheKey('extreme-events-v2', { lat, lon, startDate, endDate });
       const cached = await extremeEventsCache.get<ExtremeWeatherResponse>(cacheKey);
 
-      if (cached) {
-        console.log('[useExtremeWeatherEvents] Cache hit');
+      if (cached && cached.metadata?.status === 'available') {
         return cached;
       }
 
-      // Fetch from API if not cached
-      console.log('[useExtremeWeatherEvents] Fetching from Open-Meteo...');
       const data = await fetchExtremeWeatherEvents(lat, lon, startDate, endDate);
 
-      // Cache the result
-      await extremeEventsCache.set<ExtremeWeatherResponse>(cacheKey, data);
+      if (data.metadata.status === 'available') {
+        await extremeEventsCache.set<ExtremeWeatherResponse>(cacheKey, data);
+      }
 
       return data;
     },
     enabled,
-    staleTime: 1000 * 60 * 60 * 24, // 24 hours
-    gcTime: 1000 * 60 * 60 * 24 * 7, // 7 days
+    staleTime: 1000 * 60 * 60 * 24,
+    gcTime: 1000 * 60 * 60 * 24 * 7,
   });
 }
 
-/**
- * Helper hook for common time ranges
- */
 export function useExtremeWeatherEventsForTimeRange(
   lat: number,
   lon: number,

@@ -198,14 +198,7 @@ async function fetchTerrainData(lat: number, lon: number) {
  * Fetch NDVI from Sentinel Hub
  */
 async function fetchNDVI(): Promise<number | null> {
-  try {
-    // Mock NDVI value for now
-    const mockNDVI = 0.3 + Math.random() * 0.5;
-    return mockNDVI;
-  } catch (error) {
-    console.error('[FloodRisk] Error fetching NDVI:', error);
-    return null;
-  }
+  return null; // This legacy calculation has no validated spectral sample.
 }
 
 /**

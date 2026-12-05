@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { nasaPowerAPI } from '@/lib/api/nasa-power';
-import { srtmAPI } from '@/lib/api/srtm';
+import { terrainContext } from '@/lib/data/terrain-context';
 import { subDays, format } from 'date-fns';
 
-// Helper function to validate NASA POWER API values (filters out sentinel value -999)
-function isValidValue(value: number | undefined): boolean {
-  return value !== undefined && value !== null && value > -100;
+// Kigali (Nyarugenge District) default point
+const DEFAULT_KIGALI = { lat: -1.9536, lon: 30.0606 };
+
+// Validate NASA POWER numeric readings against fill values (e.g. -999)
+function isValidValue(value: unknown, min = -90): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value !== -999;
 }
 
 export interface HistoricalDataPoint {
@@ -27,8 +30,8 @@ export function useHistoricalTemperature(days: number = 30) {
       const startDate = subDays(endDate, days);
 
       const data = await nasaPowerAPI.getTemperatureData(
-        -1.9403, // Kigali
-        29.8739,
+        DEFAULT_KIGALI.lat,
+        DEFAULT_KIGALI.lon,
         format(startDate, 'yyyyMMdd'),
         format(endDate, 'yyyyMMdd')
       );
@@ -42,15 +45,15 @@ export function useHistoricalTemperature(days: number = 30) {
       const result: HistoricalDataPoint[] = Object.keys(temps)
         .map(dateStr => ({
           date: formatDate(dateStr),
-          temperature: isValidValue(temps[dateStr]) ? temps[dateStr] : undefined,
-          tempMax: isValidValue(tempMaxs[dateStr]) ? tempMaxs[dateStr] : undefined,
-          tempMin: isValidValue(tempMins[dateStr]) ? tempMins[dateStr] : undefined,
+          temperature: isValidValue(temps[dateStr], -90) ? temps[dateStr] : undefined,
+          tempMax: isValidValue(tempMaxs[dateStr], -90) ? tempMaxs[dateStr] : undefined,
+          tempMin: isValidValue(tempMins[dateStr], -90) ? tempMins[dateStr] : undefined,
         }))
-        .filter(d => d.temperature !== undefined); // Only include records with valid temperature
+        .filter(d => d.temperature !== undefined);
 
       return result;
     },
-    staleTime: 1000 * 60 * 30, // 30 minutes
+    staleTime: 1000 * 60 * 30,
   });
 }
 
@@ -62,8 +65,8 @@ export function useHistoricalPrecipitation(days: number = 30) {
       const startDate = subDays(endDate, days);
 
       const data = await nasaPowerAPI.getRainfallData(
-        -1.9403,
-        29.8739,
+        DEFAULT_KIGALI.lat,
+        DEFAULT_KIGALI.lon,
         format(startDate, 'yyyyMMdd'),
         format(endDate, 'yyyyMMdd')
       );
@@ -75,9 +78,9 @@ export function useHistoricalPrecipitation(days: number = 30) {
       const result: HistoricalDataPoint[] = Object.keys(precip)
         .map(dateStr => ({
           date: formatDate(dateStr),
-          precipitation: isValidValue(precip[dateStr]) ? precip[dateStr] : undefined,
+          precipitation: isValidValue(precip[dateStr], 0) ? precip[dateStr] : undefined,
         }))
-        .filter(d => d.precipitation !== undefined); // Only include records with valid precipitation
+        .filter(d => d.precipitation !== undefined);
 
       return result;
     },
@@ -89,44 +92,46 @@ export function useClimateStatistics(days: number = 30) {
   const tempData = useHistoricalTemperature(days);
   const precipData = useHistoricalPrecipitation(days);
 
+  const hasTemp = Boolean(tempData.data && tempData.data.length > 0);
+  const hasPrecip = Boolean(precipData.data && precipData.data.length > 0);
+
+  if (!hasTemp || !hasPrecip) {
+    return {
+      data: null,
+      isLoading: tempData.isLoading || precipData.isLoading,
+      error: tempData.error || precipData.error,
+    };
+  }
+
+  const temps = tempData.data!.map(d => d.temperature!).filter(v => Number.isFinite(v));
+  const precips = precipData.data!.map(d => d.precipitation!).filter(v => Number.isFinite(v));
+
+  let trend: 'increasing' | 'decreasing' | 'stable' = 'stable';
+  if (temps.length >= 2) {
+    const mid = Math.floor(temps.length / 2);
+    const firstAvg = temps.slice(0, mid).reduce((a, b) => a + b, 0) / mid;
+    const secondHalf = temps.slice(mid);
+    const secondAvg = secondHalf.reduce((a, b) => a + b, 0) / secondHalf.length;
+    if (secondAvg > firstAvg + 0.5) trend = 'increasing';
+    else if (secondAvg < firstAvg - 0.5) trend = 'decreasing';
+  }
+
+  const precipTotal = precips.reduce((a, b) => a + b, 0);
+
   const stats = {
     temperature: {
-      average: 0,
-      max: 0,
-      min: 0,
-      trend: 'stable' as 'increasing' | 'decreasing' | 'stable',
+      average: temps.reduce((a, b) => a + b, 0) / temps.length,
+      max: Math.max(...temps),
+      min: Math.min(...temps),
+      trend,
     },
     precipitation: {
-      total: 0,
-      average: 0,
-      max: 0,
-      rainyDays: 0,
+      total: precipTotal,
+      average: precipTotal / precips.length,
+      max: Math.max(...precips),
+      rainyDays: precips.filter(p => p > 1).length,
     },
   };
-
-  if (tempData.data && tempData.data.length > 0) {
-    const temps = tempData.data.map(d => d.temperature || 0);
-    stats.temperature.average = temps.reduce((a, b) => a + b, 0) / temps.length;
-    stats.temperature.max = Math.max(...temps);
-    stats.temperature.min = Math.min(...temps);
-
-    // Calculate trend
-    const firstHalf = temps.slice(0, Math.floor(temps.length / 2));
-    const secondHalf = temps.slice(Math.floor(temps.length / 2));
-    const firstAvg = firstHalf.reduce((a, b) => a + b, 0) / firstHalf.length;
-    const secondAvg = secondHalf.reduce((a, b) => a + b, 0) / secondHalf.length;
-
-    if (secondAvg > firstAvg + 0.5) stats.temperature.trend = 'increasing';
-    else if (secondAvg < firstAvg - 0.5) stats.temperature.trend = 'decreasing';
-  }
-
-  if (precipData.data && precipData.data.length > 0) {
-    const precips = precipData.data.map(d => d.precipitation || 0);
-    stats.precipitation.total = precips.reduce((a, b) => a + b, 0);
-    stats.precipitation.average = stats.precipitation.total / precips.length;
-    stats.precipitation.max = Math.max(...precips);
-    stats.precipitation.rainyDays = precips.filter(p => p > 1).length;
-  }
 
   return {
     data: stats,
@@ -137,47 +142,54 @@ export function useClimateStatistics(days: number = 30) {
 
 export function useMultiLocationComparison() {
   const locations = [
-    { name: 'Kigali', lat: -1.9403, lon: 29.8739 },
-    { name: 'Butare', lat: -2.5967, lon: 29.7392 },
-    { name: 'Gisenyi', lat: -1.7023, lon: 29.2562 },
+    { name: 'Kigali (Nyarugenge)', lat: -1.9536, lon: 30.0606 },
+    { name: 'Huye (Butare)', lat: -2.5967, lon: 29.7392 },
+    { name: 'Rubavu (Gisenyi)', lat: -1.7023, lon: 29.2562 },
   ];
 
   return useQuery({
-    queryKey: ['multi-location-comparison'],
+    queryKey: ['multi-location-comparison-v2'],
     queryFn: async () => {
       const endDate = new Date();
-      const startDate = subDays(endDate, 7);
+      // Query 14 days so ~2-5 day NASA POWER lag still leaves valid daily readings
+      const startDate = subDays(endDate, 14);
 
-      const promises = locations.map(async loc => {
-        const [tempData, elevData] = await Promise.all([
-          nasaPowerAPI.getTemperatureData(
-            loc.lat,
-            loc.lon,
-            format(startDate, 'yyyyMMdd'),
-            format(endDate, 'yyyyMMdd')
-          ),
-          srtmAPI.getElevationData({ lat: loc.lat, lon: loc.lon }),
-        ]);
+      const results = await Promise.all(
+        locations.map(async loc => {
+          const [tempData, terrain] = await Promise.all([
+            nasaPowerAPI.getTemperatureData(
+              loc.lat,
+              loc.lon,
+              format(startDate, 'yyyyMMdd'),
+              format(endDate, 'yyyyMMdd')
+            ),
+            terrainContext(loc.lat, loc.lon),
+          ]);
 
-        const temps = tempData?.properties?.parameter?.T2M
-          ? Object.values(tempData.properties.parameter.T2M).filter(isValidValue)
-          : [];
-        const avgTemp = temps.length > 0
-          ? (temps as number[]).reduce((a, b) => a + b, 0) / temps.length
-          : 0;
+          const temps = tempData?.properties?.parameter?.T2M
+            ? Object.values(tempData.properties.parameter.T2M).filter((v): v is number =>
+                isValidValue(v, -90)
+              )
+            : [];
 
-        return {
-          location: loc.name,
-          avgTemperature: avgTemp,
-          elevation: elevData?.elevation || 0,
-          lat: loc.lat,
-          lon: loc.lon,
-        };
-      });
+          if (temps.length === 0 || !terrain) return null;
 
-      return Promise.all(promises);
+          const recentTemps = temps.slice(-7);
+          const avgTemp = recentTemps.reduce((a, b) => a + b, 0) / recentTemps.length;
+
+          return {
+            location: loc.name,
+            avgTemperature: avgTemp,
+            elevation: terrain.elevation,
+            lat: loc.lat,
+            lon: loc.lon,
+          };
+        })
+      );
+
+      return results.filter((item): item is NonNullable<typeof item> => item !== null);
     },
-    staleTime: 1000 * 60 * 60, // 1 hour
+    staleTime: 1000 * 60 * 60,
   });
 }
 
@@ -187,10 +199,17 @@ export function useHumidityData(days: number = 30) {
     queryFn: async () => {
       const endDate = new Date();
       const startDate = subDays(endDate, days);
-      const data = await nasaPowerAPI.getHumidityData(-1.9403, 29.8739, format(startDate, 'yyyyMMdd'), format(endDate, 'yyyyMMdd'));
+      const data = await nasaPowerAPI.getHumidityData(
+        DEFAULT_KIGALI.lat,
+        DEFAULT_KIGALI.lon,
+        format(startDate, 'yyyyMMdd'),
+        format(endDate, 'yyyyMMdd')
+      );
       if (!data?.properties?.parameter?.RH2M) return [];
       const humidity = data.properties.parameter.RH2M;
-      return Object.keys(humidity).map(dateStr => ({ date: formatDate(dateStr), humidity: isValidValue(humidity[dateStr]) ? humidity[dateStr] : 0 })).filter(d => d.humidity !== 0);
+      return Object.entries(humidity)
+        .filter(([, value]) => isValidValue(value, 0))
+        .map(([dateStr, value]) => ({ date: formatDate(dateStr), humidity: value as number }));
     },
     staleTime: 1000 * 60 * 30,
   });
@@ -202,10 +221,17 @@ export function useWindData(days: number = 30) {
     queryFn: async () => {
       const endDate = new Date();
       const startDate = subDays(endDate, days);
-      const data = await nasaPowerAPI.getWindData(-1.9403, 29.8739, format(startDate, 'yyyyMMdd'), format(endDate, 'yyyyMMdd'));
+      const data = await nasaPowerAPI.getWindData(
+        DEFAULT_KIGALI.lat,
+        DEFAULT_KIGALI.lon,
+        format(startDate, 'yyyyMMdd'),
+        format(endDate, 'yyyyMMdd')
+      );
       if (!data?.properties?.parameter?.WS10M) return [];
       const wind = data.properties.parameter.WS10M;
-      return Object.keys(wind).map(dateStr => ({ date: formatDate(dateStr), windSpeed: isValidValue(wind[dateStr]) ? wind[dateStr] : 0 })).filter(d => d.windSpeed !== 0);
+      return Object.entries(wind)
+        .filter(([, value]) => isValidValue(value, 0))
+        .map(([dateStr, value]) => ({ date: formatDate(dateStr), windSpeed: value as number }));
     },
     staleTime: 1000 * 60 * 30,
   });
@@ -217,10 +243,20 @@ export function useSolarRadiationData(days: number = 30) {
     queryFn: async () => {
       const endDate = new Date();
       const startDate = subDays(endDate, days);
-      const data = await nasaPowerAPI.getSolarData(-1.9403, 29.8739, format(startDate, 'yyyyMMdd'), format(endDate, 'yyyyMMdd'));
+      const data = await nasaPowerAPI.getSolarData(
+        DEFAULT_KIGALI.lat,
+        DEFAULT_KIGALI.lon,
+        format(startDate, 'yyyyMMdd'),
+        format(endDate, 'yyyyMMdd')
+      );
       if (!data?.properties?.parameter?.ALLSKY_SFC_SW_DWN) return [];
       const solar = data.properties.parameter.ALLSKY_SFC_SW_DWN;
-      return Object.keys(solar).map(dateStr => ({ date: formatDate(dateStr), solarRadiation: isValidValue(solar[dateStr]) ? solar[dateStr] : 0 })).filter(d => d.solarRadiation !== 0);
+      return Object.entries(solar)
+        .filter(([, value]) => isValidValue(value, 0))
+        .map(([dateStr, value]) => ({
+          date: formatDate(dateStr),
+          solarRadiation: value as number,
+        }));
     },
     staleTime: 1000 * 60 * 30,
   });

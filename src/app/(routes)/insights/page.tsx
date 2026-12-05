@@ -11,7 +11,7 @@ import { Download, RefreshCw, Calendar, History, TrendingUp } from 'lucide-react
 import { useHistoricalTemperature, useHistoricalPrecipitation, useClimateStatistics, useMultiLocationComparison, useHumidityData, useWindData, useSolarRadiationData } from '@/hooks/use-historical-climate-data';
 import { useLocationAnalytics } from '@/hooks/use-location-analytics';
 import { DownloadReportIconButton } from '@/components/download-report-button';
-import { summarizeAssessment } from '@/lib/reports/export-report';
+import { CurrentAssessmentCard, assessmentReport } from '@/components/current-assessment-card';
 import { TemperatureChart } from '@/components/charts/temperature-chart';
 import { PrecipitationChart } from '@/components/charts/precipitation-chart';
 import { ComparisonChart } from '@/components/charts/comparison-chart';
@@ -62,8 +62,8 @@ function DashboardContent() {
   const { data: windData } = useWindData(timeRange);
   const { data: solarData} = useSolarRadiationData(timeRange);
 
-  // Default location for dashboard report (Kigali, Rwanda)
-  const { data: locationRisk } = useLocationAnalytics(-1.9403, 29.8739, viewMode === 'current');
+  // Default location for dashboard report (Kigali / Nyarugenge District)
+  const { data: locationRisk } = useLocationAnalytics(-1.9536, 30.0606, viewMode === 'current');
 
   // Track previous summary to prevent unnecessary updates
   const prevSummaryRef = useRef<string | null>(null);
@@ -186,32 +186,20 @@ function DashboardContent() {
                 Export
               </Button>
 
-              <DownloadReportIconButton
-                reportData={{
-                  location: 'Rwanda study point (−1.9403, 29.8739)',
-                  floodRisk: locationRisk?.floodRisk.details ? locationRisk.floodRisk.score : null,
-                  droughtRisk: locationRisk?.droughtRisk.details ? locationRisk.droughtRisk.score : null,
-                  assessment: summarizeAssessment(
-                    locationRisk?.floodRisk.details ? locationRisk.floodRisk.score : null,
-                    locationRisk?.droughtRisk.details ? locationRisk.droughtRisk.score : null
-                  ),
-                  timestamp: new Date().toISOString(),
-                  timeRange: `Last ${timeRange} days`,
-                }}
-              />
+              {locationRisk && <DownloadReportIconButton reportData={assessmentReport(locationRisk)}/>}
             </div>
           )}
         </div>
 
         {/* Conditional Content Based on View Mode */}
         {viewMode === 'historical' && (
-          <HistoricalMode lat={-1.9403} lon={29.8739} locationName="Kigali, Rwanda" />
+          <HistoricalMode lat={-1.9536} lon={30.0606} locationName="Kigali (Nyarugenge), Rwanda" />
         )}
 
         {viewMode === 'current' && (
           /* Current Insights Mode */
           <>
-            {/* Statistics Cards */}
+            <div className="mb-6"><CurrentAssessmentCard lat={-1.9536} lon={30.0606}/></div>
             {stats && !statsLoading && (
               <div className="mb-8">
                 <StatisticsCards stats={stats} period={timeRange} />
