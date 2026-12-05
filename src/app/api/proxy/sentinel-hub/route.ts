@@ -1,71 +1,55 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { sentinelProducts } from '@/lib/server/sentinel-products';
+import { providerAccess, readJson, rwandaBox } from '@/lib/server/provider-request';
 
-const SENTINEL_CLIENT_ID = process.env.NEXT_PUBLIC_SENTINEL_CLIENT_ID;
-const SENTINEL_CLIENT_SECRET = process.env.NEXT_PUBLIC_SENTINEL_CLIENT_SECRET;
+const selection = z.object({
+  product: z.enum(['ndvi', 'moisture', 'ndwi', 'flood', 'falseColor']),
+  bbox: rwandaBox,
+  timeRange: z.string().max(21).optional(),
+}).strict();
 
-/**
- * Proxy for Sentinel Hub OAuth token requests to avoid CORS issues
- */
-export async function POST(req: NextRequest) {
+export async function POST(request: Request) {
+  const denied = await providerAccess(request, 'sentinel');
+  if (denied) return denied;
+  const parsed = selection.safeParse(await readJson(request));
+  if (!parsed.success) return Response.json({ error: 'Invalid satellite selection' }, { status: 400 });
+
+  const { product, bbox, timeRange } = parsed.data;
+  const today = new Date().toISOString().slice(0, 10);
+  const pastMonth = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const dates = timeRange === undefined ? [pastMonth, today] : timeRange.split('/');
+  const [from, to] = dates;
+  if (dates.length !== 2 || !dates.every(date => z.iso.date().safeParse(date).success) ||
+      from > to || to > today || Date.parse(to) - Date.parse(from) > 31 * 86400000) {
+    return Response.json({ error: 'Select up to 31 days ending today or earlier' }, { status: 400 });
+  }
+
+  const clientId = process.env.SENTINEL_CLIENT_ID;
+  const clientSecret = process.env.SENTINEL_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return Response.json({ error: 'Satellite processing unavailable' }, { status: 503 });
   try {
-    const { action, ...body } = await req.json();
-
-    // Handle OAuth token request
-    if (action === 'token') {
-      const tokenResponse = await fetch('https://services.sentinel-hub.com/oauth/token', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({
-          client_id: SENTINEL_CLIENT_ID || '',
-          client_secret: SENTINEL_CLIENT_SECRET || '',
-          grant_type: 'client_credentials'
-        }).toString(),
-      });
-
-      if (!tokenResponse.ok) {
-        const errorText = await tokenResponse.text();
-        console.error('Sentinel Hub token error:', errorText);
-        throw new Error(`Sentinel Hub OAuth failed: ${tokenResponse.status}`);
-      }
-
-      const tokenData = await tokenResponse.json();
-      return NextResponse.json(tokenData);
-    }
-
-    // Handle process API request
-    if (action === 'process') {
-      const { token, requestBody } = body;
-
-      const processResponse = await fetch('https://services.sentinel-hub.com/api/v1/process', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(requestBody),
-      });
-
-      if (!processResponse.ok) {
-        const errorText = await processResponse.text();
-        console.error('Sentinel Hub process error:', errorText);
-        throw new Error(`Sentinel Hub process failed: ${processResponse.status}`);
-      }
-
-      const processData = await processResponse.json();
-      return NextResponse.json(processData);
-    }
-
-    return NextResponse.json(
-      { error: 'Invalid action' },
-      { status: 400 }
-    );
-  } catch (error) {
-    console.error('Sentinel Hub Proxy Error:', error);
-    return NextResponse.json(
-      { error: 'Failed to proxy Sentinel Hub request', details: error instanceof Error ? error.message : 'Unknown error' },
-      { status: 500 }
-    );
+    const auth = await fetch('https://services.sentinel-hub.com/oauth/token', {
+      method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000),
+      body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret }),
+    });
+    if (!auth.ok) throw new Error();
+    const { access_token: token } = await auth.json();
+    if (typeof token !== 'string' || !token) throw new Error();
+    const { dataset, evalscript } = sentinelProducts[product];
+    const result = await fetch('https://services.sentinel-hub.com/api/v1/process', {
+      method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30000),
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'image/png' },
+      body: JSON.stringify({
+        input: { bounds: { bbox }, data: [{ type: dataset, dataFilter: { timeRange: {
+          from: from + 'T00:00:00Z', to: to + 'T23:59:59Z',
+        } } }] },
+        output: { width: 512, height: 512, responses: [{ identifier: 'default', format: { type: 'image/png' } }] },
+        evalscript,
+      }),
+    });
+    if (!result.ok || !result.headers.get('content-type')?.startsWith('image/png')) throw new Error();
+    return new Response(result.body, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, no-store' } });
+  } catch {
+    return Response.json({ error: 'Satellite image unavailable' }, { status: 502 });
   }
 }

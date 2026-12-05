@@ -14,8 +14,7 @@ export default function AIChatPage() {
           <div className="mb-6">
             <h1 className="text-3xl font-bold mb-2">Climate Intelligence Assistant</h1>
             <p className="text-muted-foreground">
-              Ask questions about climate data, flood risks, and agricultural conditions in Rwanda.
-              The AI can access real-time data from CHIRPS, NASA POWER, SRTM, and Sentinel Hub.
+              Ask about available environmental data, current hazard indicators and experimental future estimates in Rwanda. Check the source and analysis date before using an answer for adaptation planning.
             </p>
           </div>
 

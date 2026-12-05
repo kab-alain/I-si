@@ -1,61 +1,64 @@
+import { districtContext } from '@/lib/server/district-context';
+import { providerAccess } from '@/lib/server/provider-request';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAgricultureRecommendations } from '@/lib/api/agriculture';
 
 /**
- * Public Agriculture & Vegetation Recommendation API Endpoint
- * 
- * GET /api/agriculture/recommendation?lat=-1.9403&lon=29.8739&elevation=1500&ndvi=0.55
- * 
- * Returns:
- * - Agro-Ecological Zone classification (Rwanda)
- * - Vegetation condition and biomass status
- * - FAO-56 Evapotranspiration (ET0) & soil moisture metrics
- * - Recommended crops (staple, cash, vegetable, agroforestry)
- * - Actionable preparation guidelines for farmers
+ * GET /api/agriculture/recommendation?lat=-1.9536&lon=30.0606&elevation=1500&ndvi=0.55
+ *
+ * Returns agro-ecological crop recommendations, modelled 16-day agro-weather metrics
+ * (Open-Meteo FAO ET0 & 0-1 cm surface soil moisture) and preparation guidance.
+ * Requires authenticated session, Rwanda coordinates, measured elevation and Sentinel-2 NDVI.
  */
 export async function GET(request: NextRequest) {
   try {
-    const searchParams = request.nextUrl.searchParams;
+    const denial = await providerAccess(request, 'agriculture', 30);
+    if (denial) return denial;
+
+    const { searchParams } = new URL(request.url);
     const latParam = searchParams.get('lat');
     const lonParam = searchParams.get('lon');
     const elevParam = searchParams.get('elevation');
     const ndviParam = searchParams.get('ndvi');
 
-    const lat = latParam ? parseFloat(latParam) : -1.9403; // Default to Kigali
-    const lon = lonParam ? parseFloat(lonParam) : 29.8739;
-    const elevation = elevParam ? parseFloat(elevParam) : 1500;
-    const ndvi = ndviParam ? parseFloat(ndviParam) : 0.45;
+    const lat = latParam && latParam.trim() ? Number(latParam) : NaN;
+    const lon = lonParam && lonParam.trim() ? Number(lonParam) : NaN;
+    const elevation = elevParam && elevParam.trim() ? Number(elevParam) : NaN;
+    const ndvi = ndviParam && ndviParam.trim() ? Number(ndviParam) : NaN;
 
-    if (isNaN(lat) || isNaN(lon)) {
+    if (
+      ![lat, lon, elevation, ndvi].every(Number.isFinite) ||
+      !districtContext(lat, lon) ||
+      Math.abs(ndvi) > 1 ||
+      elevation < 0 ||
+      elevation > 5000
+    ) {
       return NextResponse.json(
-        { error: 'Invalid coordinates. Please provide valid numeric lat and lon parameters.' },
+        { error: 'Supply Rwanda coordinates, elevation in metres and a measured NDVI.' },
         { status: 400 }
       );
     }
 
-    const recommendations = await getAgricultureRecommendations({
+    const result = await getAgricultureRecommendations({
       latitude: lat,
       longitude: lon,
       elevation,
-      ndvi
+      ndvi,
     });
 
-    return NextResponse.json({
-      success: true,
-      data: recommendations
-    }, {
+    return NextResponse.json(result, {
+      status: 200,
       headers: {
-        'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600'
-      }
+        'Cache-Control': 'private, no-store',
+      },
     });
-  } catch (error) {
-    console.error('Agriculture recommendation API error:', error);
+  } catch {
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to generate agricultural recommendations'
+        error: 'Agricultural inputs unavailable',
       },
-      { status: 500 }
+      { status: 503 }
     );
   }
 }

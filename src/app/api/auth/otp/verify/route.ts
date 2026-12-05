@@ -1,68 +1,23 @@
 import { NextResponse } from 'next/server';
+import { consumeChallenge, startSession, wrongOrigin } from '@/lib/auth/session';
 import { getUserByEmailAndRole } from '@/lib/db/users-db';
-import { verifyOTP } from '@/lib/db/otps-db';
 import { saveAuditLog } from '@/lib/audit';
-import { UserRole } from '@/lib/types/user';
 
 export async function POST(request: Request) {
+  if (wrongOrigin(request)) return NextResponse.json({ error: 'Origin denied' }, { status: 403 });
+  const body = await request.json().catch(() => null);
+  if (typeof body?.email !== 'string' || typeof body?.otp !== 'string' ||
+      !['analyst', 'public_user'].includes(body?.role)) {
+    return NextResponse.json({ error: 'Invalid verification details' }, { status: 400 });
+  }
   try {
-    const { email, role, otp } = await request.json();
-
-    if (!email || !role || !otp) {
-      return NextResponse.json(
-        { error: 'Email, role, and verification code are required' },
-        { status: 400 }
-      );
+    const user = await getUserByEmailAndRole(body.email, body.role);
+    if (!user || user.approvalStatus !== 'approved' || !(await consumeChallenge(request, user, body.otp.trim()))) {
+      return NextResponse.json({ error: 'Invalid or expired verification challenge' }, { status: 401 });
     }
-
-    const trimmedEmail = email.toLowerCase().trim();
-    const cleanOTP = otp.trim();
-
-    if (role !== 'analyst' && role !== 'public_user') {
-      return NextResponse.json(
-        { error: 'Invalid authentication role' },
-        { status: 400 }
-      );
-    }
-
-    // Verify OTP
-    const isValid = await verifyOTP(trimmedEmail, role as UserRole, cleanOTP);
-    if (!isValid) {
-      return NextResponse.json(
-        { error: 'Invalid or expired verification code' },
-        { status: 400 }
-      );
-    }
-
-    // Get user details
-    const user = await getUserByEmailAndRole(trimmedEmail, role as UserRole);
-    if (!user) {
-      return NextResponse.json(
-        { error: 'User details could not be found' },
-        { status: 404 }
-      );
-    }
-
-    if (role === 'analyst' && user.approvalStatus !== 'approved') {
-      return NextResponse.json(
-        { error: user.approvalStatus === 'pending'
-            ? 'Your analyst account is pending admin approval.'
-            : 'Your analyst account was not approved.' },
-        { status: 403 }
-      );
-    }
-
-    await saveAuditLog('login', { user: trimmedEmail, details: `OTP login as ${role}`, time: new Date().toISOString() });
-
-    return NextResponse.json(
-      { message: 'Logged in successfully', user },
-      { status: 200 }
-    );
-  } catch (error: any) {
-    console.error('[API Verify OTP] Error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Internal Server Error' },
-      { status: 500 }
-    );
+    await saveAuditLog('login', { user: user.email, details: 'Verified account login', time: new Date().toISOString() });
+    return await startSession(user);
+  } catch {
+    return NextResponse.json({ error: 'Sign-in service unavailable' }, { status: 503 });
   }
 }

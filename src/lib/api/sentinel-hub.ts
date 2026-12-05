@@ -2,8 +2,6 @@ import axios from 'axios';
 
 // Environment variables for Sentinel Hub configuration
 const SENTINEL_HUB_INSTANCE_ID = process.env.NEXT_PUBLIC_SENTINEL_HUB_INSTANCE_ID;
-const SENTINEL_CLIENT_ID = process.env.NEXT_PUBLIC_SENTINEL_CLIENT_ID;
-const SENTINEL_CLIENT_SECRET = process.env.NEXT_PUBLIC_SENTINEL_CLIENT_SECRET;
 
 // Pre-configured layer IDs (optional - for WMTS approach)
 const SENTINEL_NDVI_LAYER_ID = process.env.NEXT_PUBLIC_SENTINEL_NDVI_LAYER_ID;
@@ -39,20 +37,15 @@ const SENTINEL_FALSE_COLOR_LAYER_ID = process.env.NEXT_PUBLIC_SENTINEL_FALSE_COL
  */
 export class SentinelHubAPI {
   private instanceId: string;
-  private clientId: string;
-  private clientSecret: string;
   private ndviLayerId: string;
   private floodLayerId: string;
   private moistureLayerId: string;
   private ndwiLayerId: string;
   private falseColorLayerId: string;
-  private baseURL = 'https://services.sentinel-hub.com/api/v1';
   isMoistureConfigured: any;
 
   constructor() {
     this.instanceId = SENTINEL_HUB_INSTANCE_ID || '';
-    this.clientId = SENTINEL_CLIENT_ID || '';
-    this.clientSecret = SENTINEL_CLIENT_SECRET || '';
     this.ndviLayerId = SENTINEL_NDVI_LAYER_ID || '';
     this.floodLayerId = SENTINEL_FLOOD_LAYER_ID || '';
     this.moistureLayerId = SENTINEL_MOISTURE_LAYER_ID || '';
@@ -60,92 +53,11 @@ export class SentinelHubAPI {
     this.falseColorLayerId = SENTINEL_FALSE_COLOR_LAYER_ID || '';
   }
 
-  private async getAccessToken(): Promise<string | null> {
-    try {
-      // Use proxy to avoid CORS issues
-      const response = await axios.post('/api/proxy/sentinel-hub', {
-        action: 'token'
-      });
-
-      return response.data.access_token;
-    } catch (error) {
-      console.error('Sentinel Hub Auth Error:', error);
-      return null;
-    }
-  }
-
-  /**
-   * Reusable method to process satellite data using Sentinel Hub Process API
-   * @param dataset - Dataset name (e.g., 'sentinel-2-l2a', 'sentinel-1-grd')
-   * @param bbox - Bounding box [minLon, minLat, maxLon, maxLat]
-   * @param evalscript - JavaScript code for data processing
-   * @param timeRange - Time range in format 'YYYY-MM-DD/YYYY-MM-DD'
-   * @param width - Output width (default: 512)
-   * @param height - Output height (default: 512)
-   */
-  private async processRequest(
-    dataset: string,
-    bbox: number[],
-    evalscript: string,
-    timeRange: string = '2023-01-01/2024-12-31',
-    width: number = 512,
-    height: number = 512
-  ): Promise<any> {
-    try {
-      const token = await this.getAccessToken();
-      if (!token) {
-        throw new Error('Failed to get access token');
-      }
-
-      const requestBody = {
-            input: {
-              bounds: {
-            bbox: bbox,
-                properties: {
-                  crs: 'http://www.opengis.net/def/crs/EPSG/0/4326'
-                }
-              },
-              data: [
-                {
-              type: dataset,
-                  dataFilter: {
-                    timeRange: {
-                  from: timeRange.split('/')[0],
-                  to: timeRange.split('/')[1]
-                    }
-                  }
-                }
-              ]
-            },
-            output: {
-          width: width,
-          height: height,
-              responses: [
-                {
-                  identifier: 'default',
-                  format: {
-                    type: 'image/png'
-                  }
-                }
-              ]
-            },
-            evalscript: evalscript
-      };
-
-      // Use proxy to avoid CORS issues
-      const response = await axios.post('/api/proxy/sentinel-hub', {
-        action: 'process',
-        token,
-        requestBody
-      }, {
-          timeout: 60000
-      });
-
-      return response.data;
-    } catch (error) {
-      console.error('Sentinel Hub Process API Error:', error);
-      throw error;
-    }
+  private async processRequest(product: string, bbox: number[], timeRange?: string): Promise<Blob> {
+    const response = await axios.post('/api/proxy/sentinel-hub', { product, bbox, timeRange }, {
+      responseType: 'blob', timeout: 45000,
+    });
+    return response.data;
   }
 
   // =============================================================================
@@ -157,37 +69,8 @@ export class SentinelHubAPI {
    * Uses Sentinel-2 L2A bands B08 (NIR) and B04 (Red)
    * Formula: (B08 - B04) / (B08 + B04)
    */
-  async getNDVIData(bbox: number[], timeRange?: string): Promise<any> {
-    const evalscript = `
-      //VERSION=3
-      function setup() {
-        return {
-          input: ["B04", "B08", "dataMask"],
-          output: { bands: 4 }
-        };
-      }
-
-      function evaluatePixel(sample) {
-        let ndvi = (sample.B08 - sample.B04) / (sample.B08 + sample.B04);
-
-        // Color mapping for NDVI values
-        // Red: stressed vegetation, Green: healthy vegetation
-        let r, g, b;
-        if (ndvi < 0.1) {
-          r = 0.8; g = 0.2; b = 0.2; // Red for stressed
-        } else if (ndvi < 0.3) {
-          r = 1.0; g = 0.8; b = 0.2; // Yellow-orange
-        } else if (ndvi < 0.6) {
-          r = 0.2; g = 0.8; b = 0.2; // Light green
-        } else {
-          r = 0.0; g = 0.5; b = 0.0; // Dark green for healthy
-        }
-
-        return [r, g, b, sample.dataMask];
-      }
-    `;
-
-    return this.processRequest('sentinel-2-l2a', bbox, evalscript, timeRange);
+  getNDVIData(bbox: number[], timeRange?: string) {
+    return this.processRequest('ndvi', bbox, timeRange);
   }
 
   /**
@@ -195,37 +78,8 @@ export class SentinelHubAPI {
    * Uses Sentinel-2 L2A bands B8A (NIR) and B11 (SWIR)
    * Formula: (B8A - B11) / (B8A + B11)
    */
-  async getMoistureIndexData(bbox: number[], timeRange?: string): Promise<any> {
-    const evalscript = `
-      //VERSION=3
-      function setup() {
-        return {
-          input: ["B8A", "B11", "dataMask"],
-          output: { bands: 4 }
-        };
-      }
-
-      function evaluatePixel(sample) {
-        let moisture = (sample.B8A - sample.B11) / (sample.B8A + sample.B11);
-
-        // Color mapping for moisture values
-        // Red: dry areas, Green: wet areas
-        let r, g, b;
-        if (moisture > 0.3) {
-          r = 1.0; g = 0.2; b = 0.2; // Red for dry
-        } else if (moisture > 0.1) {
-          r = 1.0; g = 0.8; b = 0.2; // Yellow-orange
-        } else if (moisture > -0.1) {
-          r = 0.4; g = 0.8; b = 0.2; // Light green
-        } else {
-          r = 0.0; g = 0.5; b = 0.0; // Dark green for wet
-        }
-
-        return [r, g, b, sample.dataMask];
-      }
-    `;
-
-    return this.processRequest('sentinel-2-l2a', bbox, evalscript, timeRange);
+  getMoistureIndexData(bbox: number[], timeRange?: string) {
+    return this.processRequest('moisture', bbox, timeRange);
   }
 
   /**
@@ -233,37 +87,8 @@ export class SentinelHubAPI {
    * Uses Sentinel-2 L2A bands B03 (Green) and B08 (NIR)
    * Formula: (B03 - B08) / (B03 + B08)
    */
-  async getNDWIData(bbox: number[], timeRange?: string): Promise<any> {
-    const evalscript = `
-      //VERSION=3
-      function setup() {
-        return {
-          input: ["B03", "B08", "dataMask"],
-          output: { bands: 4 }
-        };
-      }
-
-      function evaluatePixel(sample) {
-        let ndwi = (sample.B03 - sample.B08) / (sample.B03 + sample.B08);
-
-        // Color mapping for NDWI values
-        // Blue: water bodies, Brown: land areas
-        let r, g, b;
-        if (ndwi > 0.3) {
-          r = 0.0; g = 0.3; b = 1.0; // Blue for water
-        } else if (ndwi > 0.1) {
-          r = 0.2; g = 0.6; b = 0.8; // Light blue
-        } else if (ndwi > -0.1) {
-          r = 0.4; g = 0.7; b = 0.4; // Light green
-        } else {
-          r = 0.6; g = 0.4; b = 0.2; // Brown for land
-        }
-
-        return [r, g, b, sample.dataMask];
-      }
-    `;
-
-    return this.processRequest('sentinel-2-l2a', bbox, evalscript, timeRange);
+  getNDWIData(bbox: number[], timeRange?: string) {
+    return this.processRequest('ndwi', bbox, timeRange);
   }
 
   /**
@@ -271,36 +96,8 @@ export class SentinelHubAPI {
    * Uses Sentinel-1 GRD bands VV and VH
    * Formula: 1.5 * (VV - VH)
    */
-  async getFloodDetectionData(bbox: number[], timeRange?: string): Promise<any> {
-    const evalscript = `
-      //VERSION=3
-      function setup() {
-        return {
-          input: ["VV", "VH", "dataMask"],
-          output: { bands: 4 }
-        };
-      }
-
-      function evaluatePixel(sample) {
-        // Flood detection using VV/VH backscatter difference
-        let floodIndex = 1.5 * (sample.VV - sample.VH);
-        
-        // Color mapping for flood detection
-        // Blue: flooded areas, Gray: land areas
-        let r, g, b;
-        if (floodIndex < -0.1) {
-          r = 0.0; g = 0.3; b = 1.0; // Blue for flood
-        } else if (floodIndex < 0.1) {
-          r = 0.2; g = 0.6; b = 0.8; // Light blue
-        } else {
-          r = 0.4; g = 0.4; b = 0.4; // Gray for land
-        }
-
-        return [r, g, b, sample.dataMask];
-      }
-    `;
-
-    return this.processRequest('sentinel-1-grd', bbox, evalscript, timeRange);
+  getFloodDetectionData(bbox: number[], timeRange?: string) {
+    return this.processRequest('flood', bbox, timeRange);
   }
 
   /**
@@ -308,33 +105,8 @@ export class SentinelHubAPI {
    * Uses Sentinel-2 L2A bands B08 (NIR), B04 (Red), B03 (Green)
    * NIR-Red-Green composite for enhanced vegetation visualization
    */
-  async getFalseColorData(bbox: number[], timeRange?: string): Promise<any> {
-    const evalscript = `
-      //VERSION=3
-      function setup() {
-        return {
-          input: ["B08", "B04", "B03", "dataMask"],
-          output: { bands: 4 }
-        };
-      }
-
-      function evaluatePixel(sample) {
-        // False color composite: NIR-Red-Green
-        // Scale values to 0-1 range
-        let r = sample.B08 / 10000; // NIR -> Red
-        let g = sample.B04 / 10000; // Red -> Green  
-        let b = sample.B03 / 10000; // Green -> Blue
-
-        // Apply contrast enhancement
-        r = Math.min(1, Math.max(0, r * 2));
-        g = Math.min(1, Math.max(0, g * 2));
-        b = Math.min(1, Math.max(0, b * 2));
-
-        return [r, g, b, sample.dataMask];
-      }
-    `;
-
-    return this.processRequest('sentinel-2-l2a', bbox, evalscript, timeRange);
+  getFalseColorData(bbox: number[], timeRange?: string) {
+    return this.processRequest('falseColor', bbox, timeRange);
   }
 
   // =============================================================================
@@ -419,7 +191,7 @@ export class SentinelHubAPI {
    * Check if Sentinel Hub is properly configured
    */
   isConfigured(): boolean {
-    return !!(this.instanceId && this.clientId && this.clientSecret);
+    return !!this.instanceId;
   }
 
   /**
@@ -488,8 +260,6 @@ export const sentinelHubAPI = new SentinelHubAPI();
  * 
  * Required:
  * - NEXT_PUBLIC_SENTINEL_HUB_INSTANCE_ID
- * - NEXT_PUBLIC_SENTINEL_CLIENT_ID  
- * - NEXT_PUBLIC_SENTINEL_CLIENT_SECRET
  * 
  * Optional (for WMTS):
  * - NEXT_PUBLIC_SENTINEL_NDVI_LAYER_ID

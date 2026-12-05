@@ -2,7 +2,21 @@
  * Audit Log Types
  */
 
-export type AuditAction = 'login' | 'alert_created' | 'report_download';
+export type AuditAction =
+  | 'login'
+  | 'user_signup'
+  | 'analyst_approved'
+  | 'analyst_rejected'
+  | 'user_role_updated'
+  | 'alert_created'
+  | 'alert_approved'
+  | 'alert_rejected'
+  | 'alert_published'
+  | 'alert_deleted'
+  | 'scheduled_notification_dispatch'
+  | 'system_config_updated'
+  | 'report_download'
+  | 'FETCH_USERS';
 
 export interface AuditLogEntry {
   id: string;

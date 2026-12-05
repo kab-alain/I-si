@@ -2,6 +2,7 @@
 
 import { Navigation } from '@/components/navigation';
 import { NotifyMe } from '@/components/notify-me';
+import { ApprovedAdvisoriesFeed } from '@/components/approved-advisories-feed';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Bell, CheckCircle, Mail, MapPin, Settings, Zap } from 'lucide-react';
 import { AuthGuard } from '@/components/auth-guard';
@@ -19,10 +20,10 @@ export default function NotificationsPage() {
               <Bell className="h-8 w-8 text-white" />
             </div>
             <h1 className="text-4xl font-bold mb-4 bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
-              Weather Alert Notifications
+              Environmental risk notifications
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Stay informed about extreme weather events in your area. Get real-time alerts delivered straight to your inbox.
+              Subscribe to indicative environmental information for a selected area. Consult Meteo Rwanda and the competent authorities for official forecasts and warnings.
             </p>
           </div>
 
@@ -33,9 +34,9 @@ export default function NotificationsPage() {
                 <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center mb-2">
                   <Zap className="h-6 w-6 text-blue-600 dark:text-blue-400" />
                 </div>
-                <CardTitle className="text-lg">Real-Time Alerts</CardTitle>
+                <CardTitle className="text-lg">Email notifications</CardTitle>
                 <CardDescription>
-                  Receive instant notifications when extreme weather conditions are detected in your area
+                  Choose how often to receive available environmental indicators by email.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -63,6 +64,11 @@ export default function NotificationsPage() {
                 </CardDescription>
               </CardHeader>
             </Card>
+          </div>
+
+          {/* Approved Indicative Environmental Advisories (Analyst-Reviewed) */}
+          <div className="mb-10">
+            <ApprovedAdvisoriesFeed />
           </div>
 
           {/* Main Subscription Form */}
@@ -127,22 +133,22 @@ export default function NotificationsPage() {
                     <li className="flex items-start space-x-3">
                       <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                       <div>
-                        <strong>Actionable Recommendations</strong>
-                        <p className="text-sm text-muted-foreground">Practical safety tips and precautions</p>
+                        <strong>Analyst Review &amp; Approval</strong>
+                        <p className="text-sm text-muted-foreground">Public notifications are reviewed and approved by an authorized ISI Analyst before delivery</p>
                       </div>
                     </li>
                     <li className="flex items-start space-x-3">
                       <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                       <div>
-                        <strong>Event Duration</strong>
-                        <p className="text-sm text-muted-foreground">Start and end dates for planning</p>
+                        <strong>Analytical Period &amp; Horizon</strong>
+                        <p className="text-sm text-muted-foreground">Explicit distinction between current screening assessments and experimental 7d/30d predictions</p>
                       </div>
                     </li>
                     <li className="flex items-start space-x-3">
                       <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                       <div>
-                        <strong>Real-Time Data</strong>
-                        <p className="text-sm text-muted-foreground">Powered by Open-Meteo weather data</p>
+                        <strong>Transparent Sources &amp; Boundaries</strong>
+                        <p className="text-sm text-muted-foreground">NASA POWER &amp; Open-Meteo indicators — consult Meteo Rwanda and competent authorities for official forecasts or warnings</p>
                       </div>
                     </li>
                   </ul>
@@ -154,7 +160,7 @@ export default function NotificationsPage() {
           {/* FAQ Section */}
           <div className="mt-12 text-center text-sm text-muted-foreground">
             <p className="mb-2">
-              Your privacy is important to us. We&apos;ll only send you weather alerts and you can unsubscribe at any time.
+              Your privacy is important to us. We&apos;ll only send you environmental notifications and you can unsubscribe at any time.
             </p>
             <p>
               Need help? Check our{' '}

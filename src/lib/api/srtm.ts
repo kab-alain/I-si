@@ -1,125 +1,22 @@
-import axios from 'axios';
+/**
+ * Compatibility terrain adapter backed by Open-Meteo Elevation API (Copernicus DEM GLO-90, ~90 m).
+ * Not SRTM 30 m. Prefer `terrainContext` directly for full provenance and limitations.
+ */
+import { terrainContext } from '../data/terrain-context';
 import type { SRTMParams, SRTMResponse } from '@/types';
 
 export class SRTMAPI {
-  private proxyURL: string;
-
-  constructor() {
-    this.proxyURL = '/api/proxy/elevation';
-  }
-
   async getElevationData(params: SRTMParams): Promise<SRTMResponse | null> {
-    try {
-      // Use Open-Meteo Elevation API (more reliable than open-elevation)
-      const url = `https://api.open-meteo.com/v1/elevation?latitude=${params.lat}&longitude=${params.lon}`;
-
-      const response = await axios.get(url, {
-        timeout: 10000, // 10 second timeout
-      });
-
-      if (response.data && response.data.elevation) {
-        const elevation = response.data.elevation[0];
-
-        const { slope, aspect } = await this.calculateTerrainMetrics(params.lat, params.lon, elevation);
-        const floodRisk = this.calculateFloodRisk(elevation, slope);
-
-        return {
-          elevation,
-          slope,
-          aspect,
-          location: {
-            lat: params.lat,
-            lon: params.lon
-          },
-          floodRisk
-        };
-      }
-
-      // Fallback to estimated elevation for Rwanda (1000-2500m typical)
-      console.warn('[SRTM] No elevation data, using estimate');
-      const estimatedElevation = 1500; // Rwanda average
-      const estimatedSlope = 10; // Moderate slope estimate
-
-      return {
-        elevation: estimatedElevation,
-        slope: estimatedSlope,
-        aspect: 180,
-        location: {
-          lat: params.lat,
-          lon: params.lon
-        },
-        floodRisk: this.calculateFloodRisk(estimatedElevation, estimatedSlope)
-      };
-    } catch (error) {
-      console.error('[SRTM] API Error, using fallback:', error);
-
-      // Return fallback data instead of null
-      const estimatedElevation = 1500; // Rwanda average elevation
-      const estimatedSlope = 10;
-
-      return {
-        elevation: estimatedElevation,
-        slope: estimatedSlope,
-        aspect: 180,
-        location: {
-          lat: params.lat,
-          lon: params.lon
-        },
-        floodRisk: this.calculateFloodRisk(estimatedElevation, estimatedSlope)
-      };
-    }
-  }
-
-  private async calculateTerrainMetrics(lat: number, lon: number, centerElevation: number): Promise<{ slope: number; aspect: number }> {
-    try {
-      const offset = 0.001; // ~100m at equator
-
-      // Get elevations at 4 cardinal directions
-      const directions = [
-        { lat: lat + offset, lon: lon }, // North
-        { lat: lat - offset, lon: lon }, // South
-        { lat: lat, lon: lon + offset }, // East
-        { lat: lat, lon: lon - offset }, // West
-      ];
-
-      // Fetch elevations using Open-Meteo (batch request)
-      const lats = directions.map(d => d.lat).join(',');
-      const lons = directions.map(d => d.lon).join(',');
-
-      const url = `https://api.open-meteo.com/v1/elevation?latitude=${lats}&longitude=${lons}`;
-
-      const response = await axios.get(url, {
-        timeout: 10000,
-      });
-
-      if (response.data && response.data.elevation && response.data.elevation.length === 4) {
-        const [north, south, east, west] = response.data.elevation;
-
-        // Calculate slope using elevation differences
-        const dz_dx = (east - west) / (2 * 111320 * offset); // East-west gradient
-        const dz_dy = (north - south) / (2 * 110540 * offset); // North-south gradient
-        const slope = Math.atan(Math.sqrt(dz_dx * dz_dx + dz_dy * dz_dy)) * (180 / Math.PI);
-
-        // Calculate aspect (direction of maximum slope)
-        let aspect = Math.atan2(dz_dy, -dz_dx) * (180 / Math.PI);
-        if (aspect < 0) aspect += 360;
-
-        return { slope: Math.min(90, Math.abs(slope)), aspect };
-      }
-
-      // Fallback: Estimate slope from elevation
-      // Rwanda terrain: valleys (low slope) vs mountains (high slope)
-      const estimatedSlope = centerElevation > 2000 ? 15 : centerElevation < 1200 ? 5 : 10;
-
-      return { slope: estimatedSlope, aspect: 180 };
-    } catch (error) {
-      console.error('[SRTM] Terrain metrics calculation error, using estimate:', error);
-
-      // Fallback based on elevation
-      const estimatedSlope = centerElevation > 2000 ? 15 : centerElevation < 1200 ? 5 : 10;
-
-      return { slope: estimatedSlope, aspect: 180 };
-    }
+    const point = await terrainContext(params.lat, params.lon);
+    return point
+      ? {
+          elevation: point.elevation,
+          slope: point.slope,
+          aspect: point.aspect ?? 0,
+          location: { lat: params.lat, lon: params.lon },
+          floodRisk: this.calculateFloodRisk(point.elevation, point.slope),
+        }
+      : null;
   }
 
   private calculateFloodRisk(elevation: number, slope: number): SRTMResponse['floodRisk'] {

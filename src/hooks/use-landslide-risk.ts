@@ -1,8 +1,8 @@
 /**
  * React Hook: Landslide Risk Assessment
  *
- * Provides real-time landslide risk calculation for any location
- * using NASA catalog data + Open-Meteo rainfall + slope data
+ * Legacy hook retained for potential Phase 4 integration; rejects missing rainfall
+ * or soil-moisture inputs rather than substituting defaults.
  */
 
 import { useQuery } from '@tanstack/react-query';
@@ -25,21 +25,18 @@ export function useLandslideRisk({
   return useQuery({
     queryKey: ['landslide-risk', lat, lon, slope],
     queryFn: async () => {
-      // Try cache first
       const cacheKey = generateCacheKey('landslide-risk', { lat, lon, slope });
       const cached = await landslidesCache.get(cacheKey);
 
       if (cached) {
-        console.log('[useLandslideRisk] Cache hit');
         return cached;
       }
 
-      // Fetch recent rainfall from Open-Meteo
       const { fetchHistoricalWeather } = await import('@/lib/api/open-meteo');
 
       const endDate = new Date();
       const startDate = new Date();
-      startDate.setDate(endDate.getDate() - 7); // Last 7 days
+      startDate.setDate(endDate.getDate() - 7);
 
       const weatherData = await fetchHistoricalWeather({
         latitude: lat,
@@ -50,21 +47,28 @@ export function useLandslideRisk({
         hourly: ['soil_moisture_0_to_10cm'],
       });
 
-      const precipData = weatherData.daily?.precipitation_sum || [];
+      const precipData = (weatherData.daily?.precipitation_sum || []).filter(
+        (v): v is number => typeof v === 'number' && Number.isFinite(v)
+      );
 
-      // Calculate rainfall totals
-      const rainfall24h = precipData.slice(-1)[0] || 0;
-      const rainfall72h = precipData.slice(-3).reduce((sum, val) => sum + (val || 0), 0);
-      const rainfall7d = precipData.reduce((sum, val) => sum + (val || 0), 0);
+      if (precipData.length === 0) {
+        throw new Error('Landslide rainfall inputs unavailable');
+      }
 
-      // Get soil moisture (average of last 24 hours)
-      const soilMoistureData = weatherData.hourly?.soil_moisture_0_to_10cm || [];
+      const rainfall24h = precipData.slice(-1)[0];
+      const rainfall72h = precipData.slice(-3).reduce((sum, val) => sum + val, 0);
+      const rainfall7d = precipData.reduce((sum, val) => sum + val, 0);
+
+      const soilMoistureData = (weatherData.hourly?.soil_moisture_0_to_10cm || []).filter(
+        (v): v is number => typeof v === 'number' && Number.isFinite(v)
+      );
+      if (soilMoistureData.length === 0) {
+        throw new Error('Landslide soil moisture inputs unavailable');
+      }
+      const recentMoisture = soilMoistureData.slice(-24);
       const soilMoisture =
-        soilMoistureData.length > 0
-          ? soilMoistureData.slice(-24).reduce((sum, val) => sum + (val || 0), 0) / 24
-          : 0.5;
+        recentMoisture.reduce((sum, val) => sum + val, 0) / recentMoisture.length;
 
-      // Calculate landslide risk
       const riskResult = await calculateLandslideRiskForLocation(
         lat,
         lon,
@@ -75,20 +79,15 @@ export function useLandslideRisk({
         soilMoisture
       );
 
-      // Cache the result
       await landslidesCache.set(cacheKey, riskResult);
-
       return riskResult;
     },
     enabled,
-    staleTime: 1000 * 60 * 30, // 30 minutes
-    gcTime: 1000 * 60 * 60 * 24, // 24 hours
+    staleTime: 1000 * 60 * 30,
+    gcTime: 1000 * 60 * 60 * 24,
   });
 }
 
-/**
- * Hook to get landslide history for a location
- */
 export function useLandslideHistory(lat: number, lon: number, radiusKm: number = 50) {
   return useQuery({
     queryKey: ['landslide-history', lat, lon, radiusKm],
@@ -96,7 +95,7 @@ export function useLandslideHistory(lat: number, lon: number, radiusKm: number =
       const { getLandslideHistorySummary } = await import('@/lib/api/nasa-landslide');
       return getLandslideHistorySummary(lat, lon, radiusKm);
     },
-    staleTime: 1000 * 60 * 60 * 24, // 24 hours (historical data doesn't change often)
-    gcTime: 1000 * 60 * 60 * 24 * 7, // 7 days
+    staleTime: 1000 * 60 * 60 * 24,
+    gcTime: 1000 * 60 * 60 * 24 * 7,
   });
 }

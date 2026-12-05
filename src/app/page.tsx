@@ -28,10 +28,10 @@ export default function Home() {
         <div className="container mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">
-              Real-time Climate Intelligence
+              Environmental monitoring and analysis
             </h2>
             <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-              Advanced satellite data analysis for informed decision-making
+              Explore the evidence behind environmental planning decisions in Rwanda.
             </p>
           </div>
           
@@ -41,7 +41,7 @@ export default function Home() {
                 <Map className="h-8 w-8 text-primary mb-2" />
                 <CardTitle>Interactive Maps</CardTitle>
                 <CardDescription>
-                  Multi-layered geospatial visualization with real-time data
+                  View imagery, environmental indicators and location-specific analyses.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -51,7 +51,7 @@ export default function Home() {
                 <BarChart3 className="h-8 w-8 text-primary mb-2" />
                 <CardTitle>Risk Analytics</CardTitle>
                 <CardDescription>
-                  Comprehensive climate risk assessment and trend analysis
+                  Examine current hazard indicators and experimental flood and drought predictions.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -59,9 +59,9 @@ export default function Home() {
             <Card>
               <CardHeader>
                 <Shield className="h-8 w-8 text-primary mb-2" />
-                <CardTitle>Early Warning</CardTitle>
+                <CardTitle>Environmental notifications</CardTitle>
                 <CardDescription>
-                  Proactive alerts for drought, flood, and vegetation stress
+                  Review indicative environmental risk information and notification preferences.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -71,7 +71,7 @@ export default function Home() {
                 <Globe className="h-8 w-8 text-primary mb-2" />
                 <CardTitle>Satellite Data</CardTitle>
                 <CardDescription>
-                  NASA POWER, CHIRPS, and Sentinel Hub integration
+                  Explore available provider imagery and the sources used in analysis.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -84,10 +84,10 @@ export default function Home() {
         <div className="container mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">
-              Powered by Leading Data Sources
+              Environmental data sources
             </h2>
             <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-              Comprehensive climate data from trusted scientific institutions
+              Source coverage, observation dates and access vary by product.
             </p>
           </div>
           
@@ -101,7 +101,7 @@ export default function Home() {
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground">
-                  High-resolution meteorological data for climate analysis and modeling.
+                  Gridded meteorological estimates for historical comparisons.
                 </p>
               </CardContent>
             </Card>
@@ -115,7 +115,7 @@ export default function Home() {
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground">
-                  Satellite-based precipitation estimates for drought monitoring.
+                  A candidate rainfall source. Availability depends on the ClimateSERV integration.
                 </p>
               </CardContent>
             </Card>

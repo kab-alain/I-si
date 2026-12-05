@@ -9,6 +9,7 @@ import { Users, BellRing, CalendarDays, ShieldCheck, RefreshCw, AlertCircle, Fil
 import { Badge } from '@/components/ui/badge';
 import { AlertsManagementPanel } from '@/components/alerts-management-panel';
 import { AuditLogsPanel } from '@/components/audit-logs-panel';
+import { AdminConfigPanel } from '@/components/admin-config-panel';
 import toast from 'react-hot-toast';
 
 interface UserRecord {
@@ -33,6 +34,18 @@ interface SubscriptionStats {
 }
 
 export default function AdminPage() {
+  return (
+    <div className="min-h-screen bg-background">
+      <Navigation />
+
+      <AuthGuard allowedRoles={['admin']}>
+        <DashboardContent />
+      </AuthGuard>
+    </div>
+  );
+}
+
+function DashboardContent() {
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [stats, setStats] = useState<SubscriptionStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,13 +132,26 @@ export default function AdminPage() {
     }
   };
 
+  const handleRoleChange = async (userId: string, role: 'public_user' | 'analyst') => {
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, action: 'set_role', role }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Role update failed');
+      toast.success(data.message);
+      fetchDashboardData(true);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update role');
+    }
+  };
+
   const pendingAnalysts = users.filter((u) => u.role === 'analyst' && u.approvalStatus === 'pending');
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-
-      <AuthGuard allowedRoles={['admin']}>
+    <>
         <div className="container mx-auto px-4 py-8 max-w-7xl">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
@@ -165,7 +191,7 @@ export default function AdminPage() {
                   <Users className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{users.length + 1}</div>
+                  <div className="text-2xl font-bold">{users.length}</div>
                   <p className="text-xs text-muted-foreground mt-1">
                     {users.filter(u => u.role === 'analyst').length} Analysts / {users.filter(u => u.role === 'public_user').length} Public / 1 Admin
                   </p>
@@ -193,7 +219,7 @@ export default function AdminPage() {
                 <CardContent>
                   <div className="text-2xl font-bold">{stats?.byFrequency.immediate || 0}</div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Dispatched immediately upon anomaly detection
+                    Dispatched after authorized Analyst review and approval
                   </p>
                 </CardContent>
               </Card>
@@ -260,18 +286,6 @@ export default function AdminPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {/* Render hardcoded Admin as first item for completeness */}
-                        <tr className="border-b bg-primary/5 hover:bg-primary/10 transition-colors">
-                          <td className="p-4 font-medium flex items-center gap-1.5">
-                            System Administrator
-                          </td>
-                          <td className="p-4">admin@isi.rw</td>
-                          <td className="p-4">{getRoleBadge('admin')}</td>
-                          <td className="p-4 text-xs text-muted-foreground">—</td>
-                          <td className="p-4">{getApprovalBadge('approved')}</td>
-                          <td className="p-4 text-xs text-muted-foreground">Hardcoded Core</td>
-                          <td className="p-4">—</td>
-                        </tr>
                         
                         {users.map((user) => (
                           <tr key={user.id} className="border-b hover:bg-muted/40 transition-colors">
@@ -291,8 +305,22 @@ export default function AdminPage() {
                                     Reject
                                   </Button>
                                 </div>
+                              ) : user.role !== 'admin' ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs"
+                                  onClick={() =>
+                                    handleRoleChange(
+                                      user.id,
+                                      user.role === 'analyst' ? 'public_user' : 'analyst'
+                                    )
+                                  }
+                                >
+                                  Set {user.role === 'analyst' ? 'Public' : 'Analyst'}
+                                </Button>
                               ) : (
-                                <span className="text-xs text-muted-foreground">—</span>
+                                <span className="text-xs text-muted-foreground">Protected</span>
                               )}
                             </td>
                           </tr>
@@ -317,9 +345,13 @@ export default function AdminPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <h3 className="text-sm font-semibold">PostgreSQL Databases</h3>
+                  <h3 className="text-sm font-semibold">PostgreSQL Relational Schema</h3>
                   <p className="text-xs text-muted-foreground">
-                    All Analyst and Public users are registered inside the PostgreSQL database table <code>users</code>. Verified logins and active OTP credentials are dynamically cleaned from <code>otps</code> table on execution.
+                    Accounts, sessions, environmental analyses, analyst-reviewed alerts, notification
+                    deliveries, system settings, and audit logs are persisted in PostgreSQL
+                    (<code>users</code>, <code>auth_sessions</code>, <code>environmental_analyses</code>,{' '}
+                    <code>risk_alerts</code>, <code>notification_deliveries</code>,{' '}
+                    <code>subscriptions</code>, <code>system_settings</code>, <code>audit_logs</code>).
                   </p>
                 </div>
 
@@ -332,7 +364,7 @@ export default function AdminPage() {
                     </Badge>
                   </div>
                   <p className="text-2xs text-muted-foreground leading-relaxed">
-                    If credentials are set in <code>.env.local</code>, real emails are dispatched. Otherwise, mock logs print to standard stdout on the server terminal.
+                    Email delivery requires a configured mail provider. Delivery failures are reported to the caller.
                   </p>
                 </div>
 
@@ -347,13 +379,17 @@ export default function AdminPage() {
             </Card>
           </div>
 
+          {/* System Configuration & Authorized Data Sources */}
+          <div className="my-8">
+            <AdminConfigPanel />
+          </div>
+
           {/* Early Warning Alerts & Audit Logs */}
           <div className="grid lg:grid-cols-2 gap-8 mb-8">
             <AlertsManagementPanel />
             <AuditLogsPanel />
           </div>
         </div>
-      </AuthGuard>
-    </div>
+    </>
   );
 }

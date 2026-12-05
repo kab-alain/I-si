@@ -3,8 +3,8 @@ import { nasaPowerAPI } from '@/lib/api/nasa-power';
 import { format, subYears } from 'date-fns';
 
 /**
- * Extended historical data hook for deep analysis (up to 10 years)
- * Uses NASA POWER API which provides data back to 1981
+ * Extended historical data hook for deep analysis (1–10 years)
+ * Uses NASA POWER API (0.5° × 0.625° MERRA-2/GEOS-IT daily grid, back to 1981).
  */
 
 export interface DeepHistoricalDataPoint {
@@ -33,23 +33,27 @@ export interface FloodRiskHistoricalData {
   totalPrecipitation: number;
   maxDailyPrecipitation: number;
   consecutiveRainyDays: number;
-  floodRiskScore: number; // 0-100
+  floodRiskScore: number; // 0-100 indicative historical screen
 }
 
 export interface DroughtRiskHistoricalData {
   year: number;
   month: number;
-  dryDays: number; // Days with <1mm rain
+  dryDays: number; // Valid days with <1mm rain
   totalPrecipitation: number;
-  precipitationDeficit: number; // Compared to long-term average
+  precipitationDeficit: number; // Compared to period mean
   consecutiveDryDays: number;
-  droughtRiskScore: number; // 0-100
+  droughtRiskScore: number; // 0-100 indicative historical screen
 }
 
-/**
- * Fetch deep historical climate data (1-10 years)
- */
-export function useDeepHistoricalData(years: number = 3, lat: number = -1.9403, lon: number = 29.8739) {
+const DEFAULT_KIGALI = { lat: -1.9536, lon: 30.0606 };
+const MIN_DAYS_PER_MONTH = 25;
+
+export function useDeepHistoricalData(
+  years: number = 3,
+  lat: number = DEFAULT_KIGALI.lat,
+  lon: number = DEFAULT_KIGALI.lon
+) {
   return useQuery({
     queryKey: ['deep-historical-data', years, lat, lon],
     queryFn: async () => {
@@ -57,35 +61,13 @@ export function useDeepHistoricalData(years: number = 3, lat: number = -1.9403, 
         const endDate = new Date();
         const startDate = subYears(endDate, years);
 
-        // Fetch all relevant parameters
         const [tempData, precipData, humidityData, windData] = await Promise.all([
-          nasaPowerAPI.getTemperatureData(
-            lat,
-            lon,
-            format(startDate, 'yyyyMMdd'),
-            format(endDate, 'yyyyMMdd')
-          ),
-          nasaPowerAPI.getRainfallData(
-            lat,
-            lon,
-            format(startDate, 'yyyyMMdd'),
-            format(endDate, 'yyyyMMdd')
-          ),
-          nasaPowerAPI.getHumidityData(
-            lat,
-            lon,
-            format(startDate, 'yyyyMMdd'),
-            format(endDate, 'yyyyMMdd')
-          ),
-          nasaPowerAPI.getWindData(
-            lat,
-            lon,
-            format(startDate, 'yyyyMMdd'),
-            format(endDate, 'yyyyMMdd')
-          ),
+          nasaPowerAPI.getTemperatureData(lat, lon, format(startDate, 'yyyyMMdd'), format(endDate, 'yyyyMMdd')),
+          nasaPowerAPI.getRainfallData(lat, lon, format(startDate, 'yyyyMMdd'), format(endDate, 'yyyyMMdd')),
+          nasaPowerAPI.getHumidityData(lat, lon, format(startDate, 'yyyyMMdd'), format(endDate, 'yyyyMMdd')),
+          nasaPowerAPI.getWindData(lat, lon, format(startDate, 'yyyyMMdd'), format(endDate, 'yyyyMMdd')),
         ]);
 
-        // Combine all data
         const temps = tempData?.properties?.parameter?.T2M || {};
         const precips = precipData?.properties?.parameter?.PRECTOTCORR || {};
         const humidity = humidityData?.properties?.parameter?.RH2M || {};
@@ -94,12 +76,12 @@ export function useDeepHistoricalData(years: number = 3, lat: number = -1.9403, 
         const dataPoints: DeepHistoricalDataPoint[] = Object.keys(temps)
           .map(dateStr => ({
             date: formatDate(dateStr),
-            temperature: isValidValue(temps[dateStr]) ? temps[dateStr] : undefined,
-            precipitation: isValidValue(precips[dateStr]) ? precips[dateStr] : undefined,
-            humidity: isValidValue(humidity[dateStr]) ? humidity[dateStr] : undefined,
-            windSpeed: isValidValue(wind[dateStr]) ? wind[dateStr] : undefined,
+            temperature: isValidValue(temps[dateStr], -90) ? temps[dateStr] : undefined,
+            precipitation: isValidValue(precips[dateStr], 0) ? precips[dateStr] : undefined,
+            humidity: isValidValue(humidity[dateStr], 0) ? humidity[dateStr] : undefined,
+            windSpeed: isValidValue(wind[dateStr], 0) ? wind[dateStr] : undefined,
           }))
-          .filter(d => d.temperature !== undefined);
+          .filter(d => d.temperature !== undefined || d.precipitation !== undefined);
 
         return dataPoints;
       } catch (error) {
@@ -107,15 +89,16 @@ export function useDeepHistoricalData(years: number = 3, lat: number = -1.9403, 
         return [];
       }
     },
-    staleTime: 1000 * 60 * 60, // 1 hour
+    staleTime: 1000 * 60 * 60,
     enabled: years > 0 && years <= 10,
   });
 }
 
-/**
- * Aggregate daily data into monthly statistics
- */
-export function useMonthlyAggregatedData(years: number = 3, lat: number = -1.9403, lon: number = 29.8739) {
+export function useMonthlyAggregatedData(
+  years: number = 3,
+  lat: number = DEFAULT_KIGALI.lat,
+  lon: number = DEFAULT_KIGALI.lon
+) {
   const { data: dailyData, isLoading } = useDeepHistoricalData(years, lat, lon);
 
   return useQuery({
@@ -123,36 +106,30 @@ export function useMonthlyAggregatedData(years: number = 3, lat: number = -1.940
     queryFn: async () => {
       if (!dailyData || dailyData.length === 0) return [];
 
-      // Group by month
       const monthlyMap = new Map<string, DeepHistoricalDataPoint[]>();
-
       dailyData.forEach(point => {
-        const date = new Date(point.date);
-        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-
-        if (!monthlyMap.has(monthKey)) {
-          monthlyMap.set(monthKey, []);
-        }
+        const monthKey = point.date.slice(0, 7);
+        if (!monthlyMap.has(monthKey)) monthlyMap.set(monthKey, []);
         monthlyMap.get(monthKey)!.push(point);
       });
 
-      // Calculate monthly stats
       const monthlyData: MonthlyAggregatedData[] = [];
-
       monthlyMap.forEach((points, monthKey) => {
         const [year] = monthKey.split('-').map(Number);
         const temps = points.map(p => p.temperature).filter((t): t is number => t !== undefined);
         const precips = points.map(p => p.precipitation).filter((p): p is number => p !== undefined);
         const humidities = points.map(p => p.humidity).filter((h): h is number => h !== undefined);
 
+        if (temps.length < MIN_DAYS_PER_MONTH || precips.length < MIN_DAYS_PER_MONTH) return;
+
         monthlyData.push({
           month: monthKey,
           year,
-          avgTemp: temps.length > 0 ? temps.reduce((a, b) => a + b, 0) / temps.length : 0,
+          avgTemp: temps.reduce((a, b) => a + b, 0) / temps.length,
           totalPrecip: precips.reduce((a, b) => a + b, 0),
           avgHumidity: humidities.length > 0 ? humidities.reduce((a, b) => a + b, 0) / humidities.length : 0,
-          maxTemp: temps.length > 0 ? Math.max(...temps) : 0,
-          minTemp: temps.length > 0 ? Math.min(...temps) : 0,
+          maxTemp: Math.max(...temps),
+          minTemp: Math.min(...temps),
           rainyDays: precips.filter(p => p > 1).length,
         });
       });
@@ -164,10 +141,11 @@ export function useMonthlyAggregatedData(years: number = 3, lat: number = -1.940
   });
 }
 
-/**
- * Analyze historical flood risk patterns
- */
-export function useHistoricalFloodRisk(years: number = 5, lat: number = -1.9403, lon: number = 29.8739) {
+export function useHistoricalFloodRisk(
+  years: number = 5,
+  lat: number = DEFAULT_KIGALI.lat,
+  lon: number = DEFAULT_KIGALI.lon
+) {
   const { data: dailyData, isLoading } = useDeepHistoricalData(years, lat, lon);
 
   return useQuery({
@@ -175,33 +153,25 @@ export function useHistoricalFloodRisk(years: number = 5, lat: number = -1.9403,
     queryFn: async () => {
       if (!dailyData || dailyData.length === 0) return [];
 
-      // Group by month
       const monthlyMap = new Map<string, DeepHistoricalDataPoint[]>();
-
       dailyData.forEach(point => {
-        const date = new Date(point.date);
-        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-
-        if (!monthlyMap.has(monthKey)) {
-          monthlyMap.set(monthKey, []);
-        }
+        const monthKey = point.date.slice(0, 7);
+        if (!monthlyMap.has(monthKey)) monthlyMap.set(monthKey, []);
         monthlyMap.get(monthKey)!.push(point);
       });
 
       const floodRiskData: FloodRiskHistoricalData[] = [];
-
       monthlyMap.forEach((points, monthKey) => {
         const [year, month] = monthKey.split('-').map(Number);
         const precips = points.map(p => p.precipitation).filter((p): p is number => p !== undefined);
+        if (precips.length < MIN_DAYS_PER_MONTH) return;
 
-        // Extreme rainfall events (>50mm in a day)
         const extremeEvents = precips.filter(p => p > 50).length;
 
-        // Calculate consecutive rainy days
         let maxConsecutive = 0;
         let currentConsecutive = 0;
         points.forEach(point => {
-          if (point.precipitation && point.precipitation > 5) {
+          if (point.precipitation !== undefined && point.precipitation > 5) {
             currentConsecutive++;
             maxConsecutive = Math.max(maxConsecutive, currentConsecutive);
           } else {
@@ -210,12 +180,11 @@ export function useHistoricalFloodRisk(years: number = 5, lat: number = -1.9403,
         });
 
         const totalPrecip = precips.reduce((a, b) => a + b, 0);
-        const maxDaily = precips.length > 0 ? Math.max(...precips) : 0;
+        const maxDaily = Math.max(...precips);
 
-        // Calculate flood risk score (0-100)
         let riskScore = 0;
-        riskScore += extremeEvents * 20; // Each extreme event adds 20 points
-        riskScore += maxConsecutive > 5 ? 25 : 0; // Consecutive rainy days
+        riskScore += extremeEvents * 20;
+        riskScore += maxConsecutive > 5 ? 25 : 0;
         riskScore += maxDaily > 80 ? 30 : maxDaily > 60 ? 20 : maxDaily > 40 ? 10 : 0;
         riskScore += totalPrecip > 300 ? 25 : totalPrecip > 200 ? 15 : 0;
         riskScore = Math.min(100, riskScore);
@@ -231,20 +200,18 @@ export function useHistoricalFloodRisk(years: number = 5, lat: number = -1.9403,
         });
       });
 
-      return floodRiskData.sort((a, b) => {
-        if (a.year !== b.year) return a.year - b.year;
-        return a.month - b.month;
-      });
+      return floodRiskData.sort((a, b) => (a.year !== b.year ? a.year - b.year : a.month - b.month));
     },
     enabled: !isLoading && !!dailyData && dailyData.length > 0,
     staleTime: 1000 * 60 * 60,
   });
 }
 
-/**
- * Analyze historical drought risk patterns
- */
-export function useHistoricalDroughtRisk(years: number = 5, lat: number = -1.9403, lon: number = 29.8739) {
+export function useHistoricalDroughtRisk(
+  years: number = 5,
+  lat: number = DEFAULT_KIGALI.lat,
+  lon: number = DEFAULT_KIGALI.lon
+) {
   const { data: dailyData, isLoading } = useDeepHistoricalData(years, lat, lon);
 
   return useQuery({
@@ -252,41 +219,34 @@ export function useHistoricalDroughtRisk(years: number = 5, lat: number = -1.940
     queryFn: async () => {
       if (!dailyData || dailyData.length === 0) return [];
 
-      // Calculate long-term average precipitation
       const allPrecips = dailyData
         .map(p => p.precipitation)
         .filter((p): p is number => p !== undefined);
-      const longTermAvgDaily = allPrecips.length > 0
-        ? allPrecips.reduce((a, b) => a + b, 0) / allPrecips.length
-        : 3; // Rwanda average ~3mm/day
+      if (allPrecips.length < MIN_DAYS_PER_MONTH) return [];
 
-      // Group by month
+      const longTermAvgDaily = allPrecips.reduce((a, b) => a + b, 0) / allPrecips.length;
+      if (longTermAvgDaily <= 0) return [];
+
       const monthlyMap = new Map<string, DeepHistoricalDataPoint[]>();
-
       dailyData.forEach(point => {
-        const date = new Date(point.date);
-        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-
-        if (!monthlyMap.has(monthKey)) {
-          monthlyMap.set(monthKey, []);
-        }
+        const monthKey = point.date.slice(0, 7);
+        if (!monthlyMap.has(monthKey)) monthlyMap.set(monthKey, []);
         monthlyMap.get(monthKey)!.push(point);
       });
 
       const droughtRiskData: DroughtRiskHistoricalData[] = [];
-
       monthlyMap.forEach((points, monthKey) => {
         const [year, month] = monthKey.split('-').map(Number);
         const precips = points.map(p => p.precipitation).filter((p): p is number => p !== undefined);
+        // Never score incomplete months or treat missing values as dry days
+        if (precips.length < MIN_DAYS_PER_MONTH) return;
 
-        // Dry days (<1mm rain)
         const dryDays = precips.filter(p => p < 1).length;
 
-        // Calculate consecutive dry days
         let maxConsecutiveDry = 0;
         let currentConsecutiveDry = 0;
         points.forEach(point => {
-          if (!point.precipitation || point.precipitation < 1) {
+          if (point.precipitation !== undefined && point.precipitation < 1) {
             currentConsecutiveDry++;
             maxConsecutiveDry = Math.max(maxConsecutiveDry, currentConsecutiveDry);
           } else {
@@ -295,16 +255,15 @@ export function useHistoricalDroughtRisk(years: number = 5, lat: number = -1.940
         });
 
         const totalPrecip = precips.reduce((a, b) => a + b, 0);
-        const expectedPrecip = longTermAvgDaily * points.length;
+        const expectedPrecip = longTermAvgDaily * precips.length;
         const deficit = expectedPrecip - totalPrecip;
         const deficitPercent = (deficit / expectedPrecip) * 100;
 
-        // Calculate drought risk score (0-100)
         let riskScore = 0;
         riskScore += deficitPercent > 50 ? 35 : deficitPercent > 30 ? 25 : deficitPercent > 15 ? 15 : 0;
         riskScore += maxConsecutiveDry > 20 ? 30 : maxConsecutiveDry > 14 ? 20 : maxConsecutiveDry > 7 ? 10 : 0;
         riskScore += dryDays > 20 ? 25 : dryDays > 15 ? 15 : 0;
-        riskScore += totalPrecip < 30 ? 10 : 0; // Very low absolute rainfall
+        riskScore += totalPrecip < 30 ? 10 : 0;
         riskScore = Math.min(100, riskScore);
 
         droughtRiskData.push({
@@ -318,19 +277,15 @@ export function useHistoricalDroughtRisk(years: number = 5, lat: number = -1.940
         });
       });
 
-      return droughtRiskData.sort((a, b) => {
-        if (a.year !== b.year) return a.year - b.year;
-        return a.month - b.month;
-      });
+      return droughtRiskData.sort((a, b) => (a.year !== b.year ? a.year - b.year : a.month - b.month));
     },
     enabled: !isLoading && !!dailyData && dailyData.length > 0,
     staleTime: 1000 * 60 * 60,
   });
 }
 
-// Helper functions
-function isValidValue(value: number | undefined): boolean {
-  return value !== undefined && value !== null && value > -100;
+function isValidValue(value: unknown, min = -90): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value !== -999;
 }
 
 function formatDate(dateStr: string): string {

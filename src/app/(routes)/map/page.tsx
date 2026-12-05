@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { Navigation } from '@/components/navigation';
 import { MapContainer } from './components/map-container';
 import { LayerControls } from './components/layer-controls';
@@ -11,14 +11,52 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { SlidersHorizontal, Map as MapIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-
 import { AuthGuard } from '@/components/auth-guard';
+import { DEFAULT_ACTIVE_MAP_LAYERS } from '@/lib/data/map-layers';
+import {
+  getDistrictByName,
+  type RwandaDistrictOption,
+  type RwandaProvince,
+} from '@/lib/data/rwanda-districts';
 
 export default function MapPage() {
-  const [selectedLayers, setSelectedLayers] = useState<string[]>([]);
+  const [selectedLayers, setSelectedLayers] = useState<string[]>([...DEFAULT_ACTIVE_MAP_LAYERS]);
   const [selectedTimeRange, setSelectedTimeRange] = useState('30d');
   const [mapStyle, setMapStyle] = useState('streets-v12');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [selectedProvince, setSelectedProvince] = useState<RwandaProvince | 'All'>('All');
+  const [selectedDistrict, setSelectedDistrict] = useState<RwandaDistrictOption | null>(null);
+  const [resetSignal, setResetSignal] = useState(0);
+
+  const handleProvinceChange = useCallback((province: RwandaProvince | 'All') => {
+    setSelectedProvince(province);
+    setSelectedDistrict((prev) =>
+      prev && province !== 'All' && prev.province !== province ? null : prev
+    );
+  }, []);
+
+  const handleDistrictSelect = useCallback((district: RwandaDistrictOption) => {
+    setSelectedDistrict(district);
+    setSelectedProvince(district.province);
+    setMobileSidebarOpen(false);
+  }, []);
+
+  const handleDistrictDetected = useCallback((districtName: string | null) => {
+    if (!districtName) {
+      setSelectedDistrict(null);
+      return;
+    }
+    const found = getDistrictByName(districtName);
+    if (found) {
+      setSelectedDistrict(found);
+    }
+  }, []);
+
+  const handleResetView = useCallback(() => {
+    setSelectedProvince('All');
+    setSelectedDistrict(null);
+    setResetSignal((n) => n + 1);
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
@@ -51,17 +89,18 @@ export default function MapPage() {
           {/* Sidebar */}
           <div
             className={cn(
-              "border-r bg-background overflow-y-auto transition-all duration-300 z-20",
+              'border-r bg-background overflow-y-auto transition-all duration-300 z-20',
               mobileSidebarOpen
-                ? "absolute inset-0 w-full h-full md:relative md:w-80 md:h-auto"
-                : "hidden md:block md:w-80"
+                ? 'absolute inset-0 w-full h-full md:relative md:w-80 md:h-auto'
+                : 'hidden md:block md:w-80'
             )}
           >
             <div className="p-4 space-y-4 pt-14 md:pt-4">
               <div>
                 <h1 className="text-xl md:text-2xl font-bold mb-1">Climate Risk Map</h1>
-                <p className="text-muted-foreground text-xs md:text-sm">
-                  Interactive visualization & 30-day climate assessment across Rwanda
+                <p className="text-xs text-muted-foreground">
+                  Explore Rwanda ADM2 boundaries, REMA 2018 baselines, satellite conditions, current
+                  hazard assessments, and experimental future predictions separately.
                 </p>
               </div>
 
@@ -80,6 +119,11 @@ export default function MapPage() {
                     onTimeRangeChange={setSelectedTimeRange}
                     mapStyle={mapStyle}
                     onMapStyleChange={setMapStyle}
+                    selectedProvince={selectedProvince}
+                    onProvinceChange={handleProvinceChange}
+                    selectedDistrictName={selectedDistrict?.name ?? null}
+                    onDistrictSelect={handleDistrictSelect}
+                    onResetView={handleResetView}
                   />
                   <MapLegend selectedLayers={selectedLayers} />
                 </TabsContent>
@@ -101,6 +145,10 @@ export default function MapPage() {
               selectedLayers={selectedLayers}
               timeRange={selectedTimeRange}
               mapStyle={mapStyle}
+              selectedProvince={selectedProvince}
+              selectedDistrict={selectedDistrict}
+              resetSignal={resetSignal}
+              onDistrictDetected={handleDistrictDetected}
             />
           </div>
         </div>

@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local storage may contain personal data and bearer links.
+/data/subscriptions.json
+/data/audit-logs.json
+/data/alerts.json

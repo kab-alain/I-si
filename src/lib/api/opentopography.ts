@@ -12,7 +12,7 @@
  * - AW3D30: ALOS World 3D 30m
  *
  * Rate Limits: Public API has rate limits - use responsibly
- * No API key required for basic usage
+ * The terrain route supplies the provider credential on the server.
  */
 
 import axios from 'axios';
@@ -24,7 +24,6 @@ export interface OpenTopoParams {
   west: number;
   east: number;
   outputFormat: 'GTiff' | 'AAIGrid' | 'HFA';
-  API_Key?: string; // Optional - increases rate limits
 }
 
 export interface ElevationData {
@@ -52,13 +51,6 @@ export interface TerrainAnalysis {
  * OpenTopography API Client Class
  */
 export class OpenTopographyAPI {
-  private baseURL = 'https://portal.opentopography.org/API/globaldem';
-  private apiKey?: string;
-
-  constructor(apiKey?: string) {
-    this.apiKey = apiKey;
-  }
-
   /**
    * Fetch elevation data for a bounding box
    * @param bbox - [west, south, east, north] in decimal degrees
@@ -69,23 +61,9 @@ export class OpenTopographyAPI {
     bbox: [number, number, number, number],
     demType: OpenTopoParams['demtype'] = 'SRTMGL3'
   ): Promise<ElevationData> {
-    const [west, south, east, north] = bbox;
-
     try {
-      const params: OpenTopoParams = {
-        demtype: demType,
-        south,
-        north,
-        west,
-        east,
-        outputFormat: 'GTiff',
-        ...(this.apiKey && { API_Key: this.apiKey })
-      };
 
-      console.log('[OpenTopography] Fetching elevation data:', params);
-
-      const response = await axios.get(this.baseURL, {
-        params,
+      const response = await axios.post('/api/proxy/terrain', { bbox, demType }, {
         responseType: 'arraybuffer',
         timeout: 30000,
       });
@@ -95,7 +73,7 @@ export class OpenTopographyAPI {
 
       return elevationData;
     } catch (error) {
-      console.error('[OpenTopography] Error fetching elevation:', error);
+      console.error('[OpenTopography] Elevation data unavailable');
       throw new Error(`Failed to fetch elevation data: ${error}`);
     }
   }
@@ -210,68 +188,9 @@ export class OpenTopographyAPI {
    * @param buffer - ArrayBuffer containing GeoTIFF data
    * @returns Parsed elevation data
    */
-  private async parseGeoTIFF(data: any): Promise<ElevationData> {
-    // Mock implementation with more realistic Rwanda terrain data
-    // In production, use geotiff.js library to parse actual TIFF data
-    // npm install geotiff
-
-    // Using geotiff library:
-    // import { fromArrayBuffer } from 'geotiff';
-    // const tiff = await fromArrayBuffer(_buffer);
-    // const image = await tiff.getImage();
-    // const data = await image.readRasters();
-
-    console.log('[OpenTopography] Using mock terrain data (GeoTIFF parsing not implemented)', data);
-
-    // Generate realistic elevation data for Rwanda
-    // Rwanda elevation ranges from ~900m (Lake Kivu shores) to ~4500m (Volcanoes)
-    // Most populated areas: 1400-1800m
-    
-    const size = 5; // 5x5 grid for performance
-    let min = Infinity;
-    let max = -Infinity;
-    let sum = 0;
-    let count = 0;
-
-    for (let i = 0; i < size; i++) {
-      data[i] = [];
-      for (let j = 0; j < size; j++) {
-        // Generate elevation with some variance (typical inhabited areas)
-        const baseElevation = 1500; // Typical Rwanda elevation
-        const variance = 300; // ±300m variance
-        const value = baseElevation + (Math.random() - 0.5) * variance * 2;
-
-        data[i][j] = value;
-        min = Math.min(min, value);
-        max = Math.max(max, value);
-        sum += value;
-        count++;
-      }
-    }
-
-    const mean = sum / count;
-    const variance = data.reduce((acc: any, row: any[]) => {
-      return acc + row.reduce((rowAcc, val) => rowAcc + Math.pow(val - mean, 2), 0);
-    }, 0) / count;
-
-    return {
-      min,
-      max,
-      mean,
-      stdDev: Math.sqrt(variance),
-      values: data
-    };
-  }
-
-  /**
-   * Check if OpenTopography API is configured
-   */
-  isConfigured(): boolean {
-    return true; // No API key required for basic usage
+  private async parseGeoTIFF(buffer: ArrayBuffer): Promise<ElevationData> {
+    if (!buffer.byteLength) throw new Error('Empty terrain raster');
+    throw new Error('GeoTIFF sample decoding unavailable. Use the DEM elevation adapter for point terrain.');
   }
 }
-
-// Singleton instance
-export const openTopographyAPI = new OpenTopographyAPI(
-  process.env.NEXT_PUBLIC_OPENTOPOGRAPHY_API_KEY
-);
+export const openTopographyAPI = new OpenTopographyAPI();

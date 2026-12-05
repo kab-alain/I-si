@@ -231,7 +231,8 @@ export interface LocationResolutionResult {
   found: boolean;
   location?: Coordinates;
   name?: string;
-  type?: 'city' | 'province' | 'region' | 'default';
+  province?: string;
+  type?: 'district' | 'city' | 'province' | 'region' | 'default';
   confidence: 'high' | 'medium' | 'low';
   alternatives?: string[];
   suggestion?: string;

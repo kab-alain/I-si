@@ -146,7 +146,7 @@ export default function CommunityPage() {
         <div className="mb-6">
           <h1 className="text-3xl font-bold mb-2">Community Outreach</h1>
           <p className="text-muted-foreground">
-            Locate sector offices across Rwanda for community engagement and support
+            Find sector offices for local environmental discussions and adaptation planning. Markers show office locations.
           </p>
           <p className="text-xs text-muted-foreground mt-1">
             Data source: NISR AGOL Geospatial Data Platform
@@ -388,7 +388,7 @@ export default function CommunityPage() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Phone className="h-5 w-5" />
-                    Emergency Contacts
+                    External emergency contacts
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">

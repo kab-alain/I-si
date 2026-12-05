@@ -15,10 +15,3 @@ export interface User {
   organization?: string;
   approvalStatus?: ApprovalStatus;
 }
-
-export interface OTPRecord {
-  email: string;
-  role: UserRole;
-  otp: string;
-  expiresAt: Date;
-}

@@ -29,63 +29,8 @@
 4. At the top, replace `YOUR_GOOGLE_SHEET_ID` with your actual Sheet ID
    - Find it in the URL: `https://docs.google.com/spreadsheets/d/[SHEET_ID]/edit`
 
-## Step 3: Deploy as Web App
+## Authorized service access
 
-1. Click "Deploy" > "New deployment"
-2. Select type: "Web app"
-3. Configuration:
-   - Description: "I-Si Subscriptions API"
-   - Execute as: "Me"
-   - Who has access: "Anyone"
-4. Click "Deploy"
-5. Copy the Web App URL (looks like: `https://script.google.com/macros/s/...../exec`)
+Set the script property GOOGLE_SHEETS_SHARED_SECRET in Apps Script project settings. Set the same confidential value and the deployment URL (GOOGLE_SHEETS_SCRIPT_URL) only in the Next.js server environment. Use a randomly generated secret of at least 32 bytes.
 
-## Step 4: Configure Next.js App
-
-1. Open `.env.local` in your Next.js project
-2. Add:
-   ```
-   GOOGLE_SHEETS_SCRIPT_URL=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec
-   ```
-
-## Step 5: Test the Deployment
-
-Test in browser:
-```
-https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec?action=getStats
-```
-
-Should return:
-```json
-{
-  "total": 0,
-  "active": 0,
-  "inactive": 0,
-  "byFrequency": {
-    "immediate": 0,
-    "daily": 0,
-    "weekly": 0
-  }
-}
-```
-
-## Step 6: Migrate Existing Data (Optional)
-
-If you have existing data in `data/subscriptions.json`:
-
-1. Open the JSON file
-2. For each subscription, manually add a row to the Google Sheet
-3. Or use the Apps Script API to import programmatically
-
-## Security Notes
-
-- The Web App runs as YOU, so it has access to your Google Sheet
-- Anyone with the URL can call the API, but they can't access your sheet directly
-- Consider adding authentication if needed
-- The unsubscribe token provides security for unsubscribe operations
-
-## Maintenance
-
-- View logs: Apps Script Editor > Executions
-- Update code: Edit Code.gs and save (no need to redeploy for minor changes)
-- Major changes: Create new deployment version
+An authorized operator must update the Apps Script deployment before using this adapter. The server sends authenticated POST requests for reads and writes. Browser GET requests return an error. Keep the Sheet private. PostgreSQL is used when the script URL is absent.
