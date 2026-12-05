@@ -214,6 +214,22 @@ export function currentAssessment(
 
   const providerSources = dailyReader.sources.length > 0 ? dailyReader.sources : ['MERRA2', 'GEOSIT'];
 
+  const climRainMonthly: Record<string, number> = {};
+  const climTempMonthly: Record<string, number> = {};
+  let climComplete = normalReader.valid;
+  if (normalReader.valid) {
+    for (const m of MONTHS) {
+      const r = normalReader.read('PRECTOTCORR', m);
+      const t = normalReader.read('T2M', m);
+      if (r === null || t === null) {
+        climComplete = false;
+        break;
+      }
+      climRainMonthly[m] = r;
+      climTempMonthly[m] = t;
+    }
+  }
+
   return {
     analysisType: 'assessment' as const,
     status: PROVISIONAL_SCREEN_SPEC.status,
@@ -251,6 +267,7 @@ export function currentAssessment(
     rainDays: rain.length,
     temperatureDays: temperatures.length,
     weekRainDays: week.length,
+    climatologyMonthly: climComplete ? { rain: climRainMonthly, temperature: climTempMonthly } : null,
     missingInputs,
     limitations: [
       'Coarse 0.5° × 0.625° (~55 × 69 km) reanalysis/assimilation grid; does not resolve local convective storms, micro-catchments, or floodplain hydraulics.',

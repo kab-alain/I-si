@@ -1,9 +1,11 @@
 /**
- * 30-Day Climate Prediction and Risk Assessment Engine
- * 
- * Generates forward-looking 30-day climate predictions based on past days'
- * observed trends (rainfall accumulation, intensity slope, temperature anomalies,
- * and terrain characteristics) combined with seasonal climatological cycles in Rwanda.
+ * Legacy 30-Day Synchronous Climate Heuristic (Preserved for compatibility).
+ *
+ * Active Phase 4 predictive workflows use `/api/predictions` (`predictFlood7d` for 7-day
+ * flood prediction and `predictDrought30d` for 30-day drought prediction in
+ * `src/lib/data/predictive-workflows.ts`).
+ *
+ * Synthetic sine/cosine input generation and artificial confidence scoring have been removed.
  */
 
 
@@ -89,29 +91,17 @@ export function calculate30DayClimatePredictionSync(
 ): ClimatePrediction30dResult {
   const { latitude, longitude } = input;
 
-  // 1. Establish past 30 days rainfall and temperature series
-  let rainfallValues = input.pastRainfallValues || [];
-  let tempValues = input.pastTempValues || [];
-  const elevation = input.elevation ?? (1520 + (latitude * -300) + (longitude * 10));
-  const slope = input.slope ?? (Math.abs(latitude * 5) + 4.5);
-
-  if (rainfallValues.length === 0) {
-    const month = new Date().getMonth();
-    const monthlyBaseline = RWANDA_MONTHLY_RAINFALL_BASELINE[month] || 110;
-    const dailyAvg = monthlyBaseline / 30;
-    rainfallValues = Array.from({ length: 30 }, (_, i) => {
-      const variation = Math.sin(i * 0.7) * 3;
-      return Math.max(0, parseFloat((dailyAvg + variation).toFixed(1)));
-    });
+  // 1. Require observed past 30-day rainfall and temperature series (no synthetic sine/cosine fallback)
+  const rainfallValues = input.pastRainfallValues || [];
+  const tempValues = input.pastTempValues || [];
+  if (rainfallValues.length < 30 || tempValues.length < 30) {
+    throw new Error('Observed 30-day rainfall and temperature series are required; synthetic generation is disabled.');
   }
-
-  if (tempValues.length === 0) {
-    const baseTemp = 23 - ((elevation - 1300) / 1000) * 5.5;
-    tempValues = Array.from({ length: 30 }, (_, i) => {
-      const variation = Math.cos(i * 0.5) * 1.2;
-      return parseFloat((baseTemp + variation).toFixed(1));
-    });
+  if (input.elevation == null || !Number.isFinite(input.elevation) || input.slope == null || !Number.isFinite(input.slope)) {
+    throw new Error('Measured elevation and local slope are required.');
   }
+  const elevation = input.elevation;
+  const slope = input.slope;
 
   // 2. Trend analysis from past days
   const observed30dRainfall = rainfallValues.reduce((a, b) => a + b, 0);
@@ -261,7 +251,8 @@ export function calculate30DayClimatePredictionSync(
     preparednessActions.push('Maintain contour vegetative buffers (Vetiver/Brachiaria) along all slope boundaries.');
   }
 
-  const confidenceScore = Math.min(0.92, 0.65 + (rainfallValues.length >= 25 ? 0.15 : 0.05) + (tempValues.length >= 25 ? 0.12 : 0.05));
+  // Artificial confidence formula removed in Phase 4
+  const confidenceScore = 0;
 
   return {
     location: {

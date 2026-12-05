@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { nasaPowerAPI } from '../api/nasa-power';
 import { terrainContext } from '../data/terrain-context';
 import { locationAssessment } from '../server/location-assessment';
+import { locationPrediction } from '../server/location-prediction';
 import { resolveLocation, getAllLocations } from '../context/location-resolver';
 
 /**
@@ -258,6 +259,38 @@ export const getDroughtRisk = tool({
   execute: ({ latitude, longitude }) => currentIndicators(latitude, longitude),
 });
 
+export const predictFloodRisk = tool({
+  description: 'Run the experimental short-term 7-day flood hazard prediction workflow (ISI-flood-predict-7d-v1, analysisType: prediction) using Open-Meteo NWP forecast, antecedent NASA POWER rainfall, 1991–2020 climatology, and contextual GloFAS river discharge & terrain.',
+  inputSchema: assessmentPoint,
+  execute: async ({ latitude, longitude }) => {
+    const p = await locationPrediction(latitude, longitude);
+    if (!p) return { error: 'Outside Rwanda ADM2 district coverage.' };
+    return {
+      analysisType: p.analysisType,
+      district: p.district,
+      prediction: p.flood,
+      interpretation:
+        'Experimental short-term 7-day meteorological flood screen (distinct from current assessment and historical REMA 2018 district context). Null means required inputs were unavailable or stale. Not an official Meteo Rwanda flood warning.',
+    };
+  },
+});
+
+export const predictDroughtRisk = tool({
+  description: 'Run the experimental medium-term 30-day drought hazard prediction workflow (ISI-drought-predict-30d-v1, analysisType: prediction) with companion 60-day cumulative trajectory, using NASA POWER antecedent drought state, Open-Meteo NWP forecast, 1991–2020 climatology, and contextual ECMWF SEAS5 ensemble.',
+  inputSchema: assessmentPoint,
+  execute: async ({ latitude, longitude }) => {
+    const p = await locationPrediction(latitude, longitude);
+    if (!p) return { error: 'Outside Rwanda ADM2 district coverage.' };
+    return {
+      analysisType: p.analysisType,
+      district: p.district,
+      prediction: p.drought,
+      interpretation:
+        'Experimental medium-term 30-day meteorological drought screen and 60-day cumulative trajectory (distinct from current assessment and historical REMA 2018 district context). Null means required inputs were unavailable or stale. Not an official Meteo Rwanda seasonal forecast.',
+    };
+  },
+});
+
 export const getMapView = tool({
   description: 'Get current map view coordinates and zoom level for spatial analysis',
   inputSchema: zodSchema(z.object({
@@ -378,6 +411,8 @@ export const climateTools = {
   getElevationData,
   assessFloodRisk,
   getDroughtRisk,
+  predictFloodRisk,
+  predictDroughtRisk,
   getMapView,
   navigateMap,
   compareLocations,

@@ -2,7 +2,7 @@
 
 ISI App is an academic Rwanda Environment Management Authority (REMA) case study supporting environmental monitoring, current physical hazard screening, GIS visualization, dashboards/reports and adaptation planning. ISI is not an official meteorological forecasting service or national disaster warning authority, and ISI screening models are not REMA operational systems.
 
-See [Phase 2 implementation and security report](docs/phase-2-rema-alignment.md) for authentication and access controls, and [Phase 3 environmental assessment report](docs/phase-3-environmental-assessment.md) for current environmental data integration, provisional equations, data licenses, limitations and test evidence.
+See [Phase 2 implementation and security report](docs/phase-2-rema-alignment.md) for authentication and access controls, [Phase 3 environmental assessment report](docs/phase-3-environmental-assessment.md) for current environmental data integration, and [Phase 4 predictive risk analysis report](docs/phase-4-predictive-risk-analysis.md) for the distinct 7-day flood and 30-day drought predictive workflows, chronological zero-leakage evaluation against baselines, equations, and limitations.
 
 ## Video Demo
 
@@ -12,7 +12,9 @@ See [Phase 2 implementation and security report](docs/phase-2-rema-alignment.md)
 
 - **Current Environmental Assessment (`/api/assessments/current`)**: Combines NASA POWER daily meteorological estimates and 1991–2020 monthly climatologies with Open-Meteo point elevation (Copernicus DEM GLO-90), Sentinel Hub Statistical API masked Sentinel-2 L2A indices (when configured and cloud-free), and Rwanda ADM2 district matching with historical REMA 2018 Table 3.12 baseline context.
 - **Provisional Physical Hazard Screening (`ISI-hazard-screen-v1`)**: Computes unvalidated 0–1 rainfall-driven flood and meteorological drought screening scores strictly from complete, fresh observations (within 10 days). Missing, fill-value, malformed or stale inputs yield `null` (`Unavailable`) rather than fallback defaults or false low risk.
-- **Future Flood & Drought Prediction**: Kept distinct from current assessment. Forward 30-day prediction outputs are marked unavailable in the active map interface pending Phase 4 scientific forecast integration and skill evaluation.
+- **Distinct Experimental Future Predictions (`/api/predictions`, `analysisType: 'prediction'`)**: Separate hazard-specific workflows with chronologically evaluated skill:
+  - **7-Day Flood Prediction (`ISI-flood-predict-7d-v1`)**: Combines Open-Meteo 7-day NWP precipitation forecasts, antecedent 7-day NASA POWER rainfall, and 1991–2020 climatology (plus contextual GloFAS v4 river discharge, Copernicus DEM GLO-90 terrain, and Sentinel-2 L2A indices). Held-out test (`2025-07`–`2026-11`, $n=2,490$ across 5 provinces): RMSE `0.1883`, `+30.0%` MSE skill vs climatology, `+40.8%` vs persistence.
+  - **30-Day Drought Prediction (`ISI-drought-predict-30d-v1`)**: Predicts strictly-future 30-day meteorological drought (`Days +1..+30`) alongside a 60-day cumulative drought trajectory ending Day `+30`, using antecedent 30-day NASA POWER drought state, 7-day NWP rainfall deficit, thermal anomaly stress, and 1991–2020 seasonal rainfall (plus contextual Days +8..+15 NWP, ECMWF SEAS5 Days +17..+30 ensemble, and Sentinel-2 L2A). Held-out test (`2025-07`–`2026-10`, $n=2,405$): strictly-future 30d RMSE `0.2703` (`+14.6%` vs climatology, `+48.2%` vs persistence); cumulative 60d RMSE `0.1897` (`+53.6%` vs climatology, `+30.9%` vs persistence, F1 `0.703`).
 - **Interactive GIS Visualization**: Mapbox GL JS map with NASA GIBS and configured Sentinel Hub imagery overlays, location selection and assessment side panel.
 - **Historical & Auxiliary Insights**: NASA POWER multi-day/multi-year charts and Open-Meteo Historical Archive threshold exceedances. Standardized SPI/SPEI/PDSI are withheld until a 30-year monthly reference distribution pipeline is integrated.
 
@@ -71,6 +73,7 @@ npm run lint
 npx tsc --noEmit --incremental false
 npm run build
 node --test tests/phase3-environmental-assessment.mjs
+node --test tests/phase4-predictive-analysis.mjs
 ```
 
 ## Error & Missing-Data Handling

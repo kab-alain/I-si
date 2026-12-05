@@ -42,9 +42,9 @@ export default function ReferencesPage() {
                 </div>
 
                 <div>
-                  <h3 className="font-semibold text-base">Open-Meteo Elevation (Copernicus DEM GLO-90) &amp; Weather APIs</h3>
+                  <h3 className="font-semibold text-base">Open-Meteo Elevation, Weather, GloFAS Flood &amp; Seasonal APIs</h3>
                   <p className="text-sm text-muted-foreground">
-                    Point elevation (m) and 5-point ±0.001° (~222 m span) centred finite-difference slope/aspect from Copernicus DEM GLO-90 (~90 m, 3 arc-second grid), plus Open-Meteo Historical Archive (ERA5/IFS) and 16-day agro-weather forecast (FAO ET0 and modelled 0–1 cm soil moisture). CC BY 4.0 (non-commercial) with Open-Meteo and Copernicus attribution.
+                    Point elevation (m) and 5-point ±0.001° (~222 m span) centred finite-difference slope/aspect from Copernicus DEM GLO-90 (~90 m), operational 1–16 day NWP forecasts (<code>precipitation_sum</code>, <code>temperature_2m_mean</code>, FAO ET0, modelled 0–1 cm soil moisture), Copernicus GloFAS v4 river discharge (~5 km, contextual), ECMWF SEAS5 51-member seasonal ensemble (Days +17..+30, contextual), and Historical Archive / Previous Runs APIs used for zero-leakage chronological evaluation. CC BY 4.0 (non-commercial) with Open-Meteo and Copernicus attribution.
                   </p>
                   <a
                     href="https://open-meteo.com/en/docs/elevation-api"
@@ -131,9 +131,16 @@ export default function ReferencesPage() {
               </div>
 
               <div>
-                <h3 className="font-semibold text-base">Future Flood &amp; Drought Prediction</h3>
+                <h3 className="font-semibold text-base">Experimental Future Flood Prediction (7-Day Horizon · ISI-flood-predict-7d-v1)</h3>
                 <p className="text-sm text-muted-foreground">
-                  Forward 30-day flood and drought prediction displays are marked unavailable in the active interface pending Phase 4 integration of numerical meteorological forecasts and skill verification.
+                  Short-term 7-day workflow combining Open-Meteo 7-day NWP rainfall forecast, antecedent 7-day NASA POWER rainfall, and 1991–2020 climatology via Ridge-calibrated linear regression (trained chronologically 2024-03–2025-06; held-out test 2025-07–2026-11 across 5 Rwanda provinces, n=2,490: RMSE 0.188 vs 0.225 climatology and 0.245 persistence; +30.0% MSE skill vs climatology; trigger ≥0.40 F1=0.285). River discharge (GloFAS v4), terrain, and Sentinel-2 indices are reported as separate context.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-base">Experimental Future Drought Prediction (30-Day Horizon · ISI-drought-predict-30d-v1)</h3>
+                <p className="text-sm text-muted-foreground">
+                  Medium-term 30-day workflow predicting strictly-future 30-day drought screening (Days +1..+30) alongside a 60-day cumulative trajectory ending Day +30 using antecedent 30-day NASA POWER drought state, 7-day NWP rainfall deficit, thermal anomaly stress, and 1991–2020 seasonal rainfall (held-out test 2025-07–2026-10, n=2,405: 30d RMSE 0.270 vs 0.293 climatology and 0.376 persistence, +14.6% MSE skill vs climatology, F1=0.425; cumulative 60d RMSE 0.190, +53.6% vs climatology, F1=0.703). Extended NWP Days +8..+15, ECMWF SEAS5 Days +17..+30, and Sentinel-2 indices are shown separately as uncalibrated context.
                 </p>
               </div>
 

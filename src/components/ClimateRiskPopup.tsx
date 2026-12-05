@@ -11,7 +11,6 @@ import {
   CalendarDays,
   Sprout,
   BarChart3,
-  Clock,
   Compass,
   Layers,
   MapPin,
@@ -20,6 +19,7 @@ import {
 
 import { useLocationAnalytics } from '@/hooks/use-location-analytics';
 import { CurrentAssessmentCard } from '@/components/current-assessment-card';
+import { FuturePredictionsCard } from '@/components/future-predictions-card';
 import { useQuery } from '@tanstack/react-query';
 import { getAgricultureRecommendations } from '@/lib/api/agriculture';
 
@@ -118,7 +118,7 @@ export function ClimateRiskPopup({ coordinates, onClose }: ClimateRiskPopupProps
               className="flex items-center gap-1.5 py-1 text-xs data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
             >
               <CalendarDays className="h-3.5 w-3.5 text-blue-500" />
-              <span>30-Day Outlook</span>
+              <span>Predictions</span>
             </TabsTrigger>
             <TabsTrigger
               value="agriculture"
@@ -134,51 +134,9 @@ export function ClimateRiskPopup({ coordinates, onClose }: ClimateRiskPopupProps
             <CurrentAssessmentCard lat={lat} lon={lon} />
           </TabsContent>
 
-          {/* TAB 2: 30-DAY OUTLOOK (HONEST UNAVAILABLE STATE PENDING PHASE 4) */}
-          <TabsContent value="prediction30d" className="space-y-4 pt-3 focus-visible:outline-none">
-            <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-3 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-foreground flex items-center gap-1.5">
-                  <Clock className="h-4 w-4 text-blue-500" />
-                  30-Day Future Flood &amp; Drought Prediction
-                </span>
-                <Badge variant="outline" className="text-[10px]">
-                  Unavailable (Phase 4)
-                </Badge>
-              </div>
-              <p className="text-muted-foreground leading-relaxed">
-                Forward 30-day flood and drought predictions are currently disabled in the active
-                interface because the prototype heuristic extrapolation lacked numerical forecast
-                inputs, calibrated probabilities and skill verification.
-              </p>
-              <p className="text-muted-foreground leading-relaxed">
-                Validated future hazard prediction is scheduled for Phase 4. For official
-                meteorological forecasts and advisories in Rwanda, consult Meteo Rwanda.
-              </p>
-
-              {a && a.from && a.asOf && (
-                <div className="pt-2 border-t space-y-1.5">
-                  <span className="font-semibold text-foreground block">
-                    Verified recent 30-day observed basis (not a forecast)
-                  </span>
-                  <p className="text-muted-foreground">
-                    NASA POWER ({a.from} to {a.asOf}, {a.resolution}): 30-day rain{' '}
-                    <strong className="text-foreground">
-                      {a.rain30 != null ? `${a.rain30.toFixed(1)} mm` : 'Unavailable'}
-                    </strong>{' '}
-                    vs 1991–2020 reference{' '}
-                    <strong className="text-foreground">
-                      {a.normal30 != null ? `${a.normal30.toFixed(1)} mm` : 'Unavailable'}
-                    </strong>
-                    ; 30-day temperature anomaly{' '}
-                    <strong className="text-foreground">
-                      {a.anomaly != null ? `${a.anomaly.toFixed(1)} °C` : 'Unavailable'}
-                    </strong>
-                    .
-                  </p>
-                </div>
-              )}
-            </div>
+          {/* TAB 2: DISTINCT PREDICTIVE WORKFLOWS (7-DAY FLOOD & 30-DAY DROUGHT) */}
+          <TabsContent value="prediction30d" className="pt-3 focus-visible:outline-none">
+            <FuturePredictionsCard lat={lat} lon={lon} />
           </TabsContent>
 
           {/* TAB 3: AGRICULTURE & VEGETATION RECOMMENDATIONS */}

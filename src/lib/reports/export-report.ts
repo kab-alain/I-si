@@ -2,6 +2,8 @@ import { escapeHtml } from '@/lib/utils/escape-html';
 
 /**
  * Climate Risk Report Export — CSV and PDF (no external dependencies).
+ * Clearly separates Current Environmental Assessment (`analysisType: assessment`)
+ * from Experimental Future Predictions (`analysisType: prediction`, 7d flood & 30d drought).
  */
 
 export interface AlertRow {
@@ -11,22 +13,42 @@ export interface AlertRow {
   description?: string;
 }
 
-export interface ReportData {
-  location: string;
-  floodRisk: number | null; // 0-100
-  droughtRisk: number | null; // 0-100
-  assessment: string;
-  timestamp: string;
-  timeRange?: string;          // e.g. "Last 30 days"
-  alerts?: AlertRow[];         // detailed alert rows
+export interface ReportPredictionSection {
+  generatedAt: string;
+  flood7d?: {
+    score: number | null;
+    classification: string;
+    targetWindow: string;
+    method: string;
+    summary: string;
+  };
+  drought30d?: {
+    score: number | null;
+    cumulative60dScore?: number | null;
+    classification: string;
+    targetWindow: string;
+    method: string;
+    summary: string;
+  };
 }
 
-function asPercent(score: number | null): number | null {
-  if (score === null || !Number.isFinite(score)) return null;
+export interface ReportData {
+  location: string;
+  floodRisk: number | null; // 0-1 or 0-100 (current assessment)
+  droughtRisk: number | null; // 0-1 or 0-100 (current assessment)
+  assessment: string;
+  timestamp: string;
+  timeRange?: string;
+  alerts?: AlertRow[];
+  prediction?: ReportPredictionSection;
+}
+
+function asPercent(score: number | null | undefined): number | null {
+  if (score == null || !Number.isFinite(score)) return null;
   return score <= 1 ? score * 100 : score;
 }
 
-function formatScore(score: number | null): string {
+function formatScore(score: number | null | undefined): string {
   const value = asPercent(score);
   return value === null ? 'Unavailable' : value.toFixed(1) + ' / 100';
 }
@@ -56,22 +78,105 @@ function severityBg(severity: string): string {
 
 function riskColor(pct: number | null): string {
   if (pct === null) return '#64748b';
-  if (pct >= 75) return '#dc2626';
-  if (pct >= 50) return '#ea580c';
-  if (pct >= 25) return '#d97706';
+  if (pct >= 70) return '#dc2626';
+  if (pct >= 40) return '#d97706';
   return '#16a34a';
 }
 
 /**
- * Export report data as CSV and trigger browser download.
+ * Pure CSV builder (exported for deterministic testing and browser download).
  */
-export function exportReportCSV(data: ReportData): void {
+export function buildReportCSV(data: ReportData): string {
   const lines: string[] = [];
 
-  // Summary section
-  lines.push(['Location', 'Time range', 'Current flood indicator', 'Current drought indicator', 'Assessment summary', 'Future prediction', 'Generated at'].join(','));
-  lines.push([data.location, data.timeRange ?? 'Unavailable', formatScore(data.floodRisk),
-    formatScore(data.droughtRisk), data.assessment, 'No future result attached', data.timestamp].map(csvCell).join(','));
+  // Section 1: Current Assessment (analysisType: assessment)
+  lines.push([
+    'Analysis type',
+    'Location',
+    'Observed window',
+    'Current flood screen',
+    'Current drought screen',
+    'Assessment summary',
+    'Generated at',
+  ].join(','));
+  lines.push([
+    'assessment',
+    data.location,
+    data.timeRange ?? 'Unavailable',
+    formatScore(data.floodRisk),
+    formatScore(data.droughtRisk),
+    data.assessment,
+    data.timestamp,
+  ].map(csvCell).join(','));
+
+  // Section 2: Experimental Future Predictions (analysisType: prediction)
+  lines.push('');
+  lines.push([
+    'Analysis type',
+    'Hazard',
+    'Horizon',
+    'Target window',
+    'Method',
+    'Predicted score',
+    'Classification',
+    'Summary',
+    'Generated at',
+  ].join(','));
+
+  if (data.prediction?.flood7d) {
+    const f = data.prediction.flood7d;
+    lines.push([
+      'prediction',
+      'flood',
+      '7 days',
+      f.targetWindow,
+      f.method,
+      formatScore(f.score),
+      f.classification,
+      f.summary,
+      data.prediction.generatedAt,
+    ].map(csvCell).join(','));
+  } else {
+    lines.push([
+      'prediction',
+      'flood',
+      '7 days',
+      'N/A',
+      'None attached',
+      'Unavailable',
+      'unavailable',
+      'No future flood prediction attached to this report.',
+      data.timestamp,
+    ].map(csvCell).join(','));
+  }
+
+  if (data.prediction?.drought30d) {
+    const d = data.prediction.drought30d;
+    lines.push([
+      'prediction',
+      'drought',
+      '30 days',
+      d.targetWindow,
+      d.method,
+      formatScore(d.score),
+      d.classification,
+      d.summary,
+      data.prediction.generatedAt,
+    ].map(csvCell).join(','));
+  } else {
+    lines.push([
+      'prediction',
+      'drought',
+      '30 days',
+      'N/A',
+      'None attached',
+      'Unavailable',
+      'unavailable',
+      'No future drought prediction attached to this report.',
+      data.timestamp,
+    ].map(csvCell).join(','));
+  }
+
   if (data.alerts?.length) {
     lines.push('', 'Environmental indicator,Severity,Date,Description');
     for (const alert of data.alerts) {
@@ -79,27 +184,24 @@ export function exportReportCSV(data: ReportData): void {
     }
   }
 
-  const csv = lines.join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  downloadBlob(blob, `climate-risk-report-${dateStamp()}.csv`);
+  return lines.join('\n');
 }
 
 /**
- * Export report data as a rich PDF with detailed alert table and trigger browser download.
- * Uses an HTML page opened in a new window and window.print() for PDF output.
+ * Pure HTML builder for printable PDF report (exported for testing and download).
  */
-export function exportReportPDF(data: ReportData): void {
+export function buildReportHTML(data: ReportData): string {
   const floodPct = asPercent(data.floodRisk);
   const droughtPct = asPercent(data.droughtRisk);
 
   const alertsHtml = (data.alerts && data.alerts.length > 0)
     ? `
-      <h2 class="section-title">Detected Alert Events</h2>
+      <h2 class="section-title">Recorded Indicator Events</h2>
       <table class="alerts-table">
         <thead>
           <tr>
             <th>#</th>
-            <th>Alert Kind</th>
+            <th>Indicator</th>
             <th>Severity</th>
             <th>Date / Time</th>
             <th>Description</th>
@@ -121,9 +223,38 @@ export function exportReportPDF(data: ReportData): void {
           `).join('')}
         </tbody>
       </table>`
-    : `<div class="no-alerts">No specific alert events recorded for this period.</div>`;
+    : `<div class="no-alerts">No specific indicator events recorded for this period.</div>`;
 
-  const html = `
+  const predictionHtml = data.prediction
+    ? `
+      <h2 class="section-title">Section 2 — Experimental Future Risk Predictions (analysisType: prediction)</h2>
+      <div class="risk-grid">
+        <div class="risk-card">
+          <label>7-Day Flood Prediction (${escapeHtml(data.prediction.flood7d?.method ?? 'ISI-flood-predict-7d-v1')})</label>
+          <p class="sub">Target window: ${escapeHtml(data.prediction.flood7d?.targetWindow ?? 'Unavailable')}</p>
+          <div class="risk-row">
+            <div class="risk-bar-bg">
+              <div class="risk-bar-fill" style="width:${asPercent(data.prediction.flood7d?.score) ?? 0}%;background:${riskColor(asPercent(data.prediction.flood7d?.score))};"></div>
+            </div>
+            <span class="risk-pct" style="color:${riskColor(asPercent(data.prediction.flood7d?.score))};">${formatScore(data.prediction.flood7d?.score)}</span>
+          </div>
+          <p class="note">${escapeHtml(data.prediction.flood7d?.summary ?? 'Unavailable')}</p>
+        </div>
+        <div class="risk-card">
+          <label>30-Day Drought Prediction (${escapeHtml(data.prediction.drought30d?.method ?? 'ISI-drought-predict-30d-v1')})</label>
+          <p class="sub">Target window: ${escapeHtml(data.prediction.drought30d?.targetWindow ?? 'Unavailable')}</p>
+          <div class="risk-row">
+            <div class="risk-bar-bg">
+              <div class="risk-bar-fill" style="width:${asPercent(data.prediction.drought30d?.score) ?? 0}%;background:${riskColor(asPercent(data.prediction.drought30d?.score))};"></div>
+            </div>
+            <span class="risk-pct" style="color:${riskColor(asPercent(data.prediction.drought30d?.score))};">${formatScore(data.prediction.drought30d?.score)}</span>
+          </div>
+          <p class="note">${escapeHtml(data.prediction.drought30d?.summary ?? 'Unavailable')}</p>
+        </div>
+      </div>`
+    : `<div class="prediction-box"><label>Section 2 — Experimental Future Predictions</label><p>No future prediction result is attached to this current assessment report.</p></div>`;
+
+  return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -131,224 +262,70 @@ export function exportReportPDF(data: ReportData): void {
   <title>Climate Risk Report — ${escapeHtml(data.location)}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Segoe UI', Arial, sans-serif;
-      color: #1a1a2e;
-      background: #fff;
-      padding: 32px 40px;
-      font-size: 13px;
-    }
-
-    /* ── Header ── */
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 3px solid #4f46e5;
-      padding-bottom: 16px;
-      margin-bottom: 24px;
-    }
-    .header-left h1 {
-      font-size: 22px;
-      font-weight: 700;
-      color: #4f46e5;
-      letter-spacing: -0.5px;
-    }
+    body { font-family: 'Segoe UI', Arial, sans-serif; color: #1a1a2e; background: #fff; padding: 32px 40px; font-size: 13px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #4f46e5; padding-bottom: 16px; margin-bottom: 24px; }
+    .header-left h1 { font-size: 22px; font-weight: 700; color: #4f46e5; }
     .header-left .subtitle { color: #6b7280; font-size: 12px; margin-top: 4px; }
-    .header-right { text-align: right; font-size: 11px; color: #9ca3af; line-height: 1.6; }
-    .header-right strong { color: #374151; }
-
-    /* ── Meta ── */
-    .meta-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-    .meta-card {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 14px 16px;
-    }
-    .meta-card label {
-      font-size: 10px;
-      font-weight: 600;
-      color: #64748b;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    .meta-card .value {
-      font-size: 15px;
-      font-weight: 700;
-      color: #1e293b;
-      margin-top: 4px;
-    }
-
-    /* ── Risk Bars ── */
-    .risk-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-    .risk-card {
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 14px 16px;
-    }
-    .risk-card label {
-      font-size: 11px;
-      font-weight: 600;
-      color: #64748b;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    .risk-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 8px;
-    }
-    .risk-bar-bg {
-      flex: 1;
-      height: 10px;
-      background: #e2e8f0;
-      border-radius: 99px;
-      overflow: hidden;
-    }
-    .risk-bar-fill {
-      height: 100%;
-      border-radius: 99px;
-    }
-    .risk-pct {
-      font-size: 15px;
-      font-weight: 700;
-      min-width: 48px;
-      text-align: right;
-    }
-
-    /* ── Prediction ── */
-    .prediction-box {
-      background: #eef2ff;
-      border-left: 4px solid #4f46e5;
-      border-radius: 0 8px 8px 0;
-      padding: 12px 16px;
-      margin-bottom: 24px;
-    }
-    .prediction-box label {
-      font-size: 10px;
-      font-weight: 700;
-      color: #4f46e5;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    .prediction-box p { margin-top: 4px; color: #1e293b; }
-
-    /* ── Section title ── */
-    .section-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: #1e293b;
-      margin-bottom: 12px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid #e2e8f0;
-    }
-
-    /* ── Alerts table ── */
-    .alerts-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-      margin-bottom: 28px;
-    }
-    .alerts-table thead tr {
-      background: #4f46e5;
-      color: #fff;
-    }
-    .alerts-table th {
-      padding: 9px 12px;
-      font-weight: 600;
-      text-align: left;
-      letter-spacing: 0.3px;
-    }
-    .alerts-table td {
-      padding: 8px 12px;
-      border-bottom: 1px solid #f1f5f9;
-      vertical-align: middle;
-    }
-    .alerts-table tbody tr:nth-child(even) { background: #f8fafc; }
-    .alerts-table tbody tr:hover { background: #eef2ff; }
+    .header-right { text-align: right; font-size: 11px; color: #6b7280; line-height: 1.6; }
+    .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+    .meta-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; }
+    .meta-card label { font-size: 10px; font-weight: 600; color: #64748b; text-transform: uppercase; }
+    .meta-card .value { font-size: 14px; font-weight: 700; color: #1e293b; margin-top: 4px; }
+    .risk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+    .risk-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; }
+    .risk-card label { font-size: 11px; font-weight: 600; color: #475569; text-transform: uppercase; display: block; }
+    .risk-card .sub { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .risk-card .note { font-size: 11px; color: #334155; margin-top: 8px; line-height: 1.4; }
+    .risk-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+    .risk-bar-bg { flex: 1; height: 10px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+    .risk-bar-fill { height: 100%; border-radius: 99px; }
+    .risk-pct { font-size: 14px; font-weight: 700; min-width: 70px; text-align: right; }
+    .prediction-box { background: #eef2ff; border-left: 4px solid #4f46e5; border-radius: 0 8px 8px 0; padding: 12px 16px; margin-bottom: 20px; }
+    .prediction-box label { font-size: 10px; font-weight: 700; color: #4f46e5; text-transform: uppercase; }
+    .prediction-box p { margin-top: 4px; color: #1e293b; line-height: 1.45; }
+    .section-title { font-size: 13px; font-weight: 700; color: #1e293b; margin: 16px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
+    .alerts-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 24px; }
+    .alerts-table thead tr { background: #4f46e5; color: #fff; }
+    .alerts-table th, .alerts-table td { padding: 8px 12px; border-bottom: 1px solid #f1f5f9; }
     .center { text-align: center; }
     .mono { font-family: monospace; font-size: 11px; }
-    .badge {
-      display: inline-block;
-      padding: 2px 10px;
-      border-radius: 99px;
-      font-size: 11px;
-      font-weight: 600;
-    }
-    .no-alerts {
-      background: #f8fafc;
-      border: 1px dashed #cbd5e1;
-      border-radius: 8px;
-      padding: 20px;
-      text-align: center;
-      color: #94a3b8;
-      font-style: italic;
-      margin-bottom: 28px;
-    }
-
-    /* ── Footer ── */
-    .footer {
-      border-top: 1px solid #e2e8f0;
-      padding-top: 12px;
-      display: flex;
-      justify-content: space-between;
-      font-size: 10px;
-      color: #9ca3af;
-    }
-
-    @media print {
-      body { padding: 16px 20px; }
-      .alerts-table thead tr { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+    .no-alerts { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 16px; text-align: center; color: #64748b; font-style: italic; margin-bottom: 20px; }
+    .footer { border-top: 1px solid #e2e8f0; padding-top: 12px; display: flex; justify-content: space-between; font-size: 10px; color: #64748b; }
+    @media print { body { padding: 16px 20px; } }
   </style>
 </head>
 <body>
-  <!-- Header -->
   <div class="header">
     <div class="header-left">
-      <h1>🌍 Climate Risk Report</h1>
-      <div class="subtitle">Climate Risk Prediction and Visualization Platform (ISI App)</div>
+      <h1>Climate Risk Report</h1>
+      <div class="subtitle">Climate Risk Prediction and Visualization Platform (ISI App) · REMA Case Study</div>
     </div>
     <div class="header-right">
-      <div><strong>Generated:</strong> ${new Date(data.timestamp).toLocaleString()}</div>
-      <div><strong>Platform:</strong> I-si Climate Risk Platform</div>
+      <div><strong>Generated:</strong> ${escapeHtml(new Date(data.timestamp).toLocaleString())}</div>
+      <div><strong>Notice:</strong> Research screening &amp; experimental forecasts — not official Meteo Rwanda forecasts</div>
     </div>
   </div>
 
-  <!-- Meta info -->
   <div class="meta-grid">
     <div class="meta-card">
-      <label>📍 Location</label>
+      <label>Location</label>
       <div class="value">${escapeHtml(data.location)}</div>
     </div>
     <div class="meta-card">
-      <label>📅 Time Range</label>
-      <div class="value">${escapeHtml(data.timeRange ?? 'Current')}</div>
+      <label>Observed Window (Assessment)</label>
+      <div class="value">${escapeHtml(data.timeRange ?? 'Unavailable')}</div>
     </div>
     <div class="meta-card">
-      <label>⚠️ Total Alerts</label>
+      <label>Recorded Events</label>
       <div class="value">${data.alerts?.length ?? 0} event${(data.alerts?.length ?? 0) !== 1 ? 's' : ''}</div>
     </div>
   </div>
 
-  <!-- Risk indicators -->
+  <h2 class="section-title">Section 1 — Current Environmental Hazard Assessment (analysisType: assessment)</h2>
   <div class="risk-grid">
     <div class="risk-card">
-      <label>🌊 Flood Risk</label>
+      <label>Current Flood Screen</label>
       <div class="risk-row">
         <div class="risk-bar-bg">
           <div class="risk-bar-fill" style="width:${floodPct ?? 0}%;background:${riskColor(floodPct)};"></div>
@@ -357,7 +334,7 @@ export function exportReportPDF(data: ReportData): void {
       </div>
     </div>
     <div class="risk-card">
-      <label>🏜️ Drought Risk</label>
+      <label>Current Drought Screen</label>
       <div class="risk-row">
         <div class="risk-bar-bg">
           <div class="risk-bar-fill" style="width:${droughtPct ?? 0}%;background:${riskColor(droughtPct)};"></div>
@@ -367,31 +344,37 @@ export function exportReportPDF(data: ReportData): void {
     </div>
   </div>
 
-  <!-- Prediction -->
   <div class="prediction-box">
-    <label>Current hazard assessment</label>
-    <p>${escapeHtml(data.assessment)}</p><p>Future prediction: no future result is attached to this assessment.</p>
+    <label>Assessment Details &amp; Historical REMA 2018 Context</label>
+    <p>${escapeHtml(data.assessment)}</p>
   </div>
 
-  <!-- Alert Events Table -->
+  ${predictionHtml}
   ${alertsHtml}
 
-  <!-- Footer -->
   <div class="footer">
     <span>© ${new Date().getFullYear()} Climate Risk Prediction and Visualization Platform · REMA case study.</span>
-    <span>I-si | Generated: ${new Date(data.timestamp).toLocaleDateString()}</span>
+    <span>ISI App | Generated: ${escapeHtml(new Date(data.timestamp).toLocaleDateString())}</span>
   </div>
 
   <script>window.onload = function() { window.print(); }</script>
 </body>
 </html>`;
+}
 
+export function exportReportCSV(data: ReportData): void {
+  const csv = buildReportCSV(data);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  downloadBlob(blob, `climate-risk-report-${dateStamp()}.csv`);
+}
+
+export function exportReportPDF(data: ReportData): void {
+  const html = buildReportHTML(data);
   const win = window.open('', '_blank');
   if (win) {
     win.document.write(html);
     win.document.close();
   } else {
-    // Fallback: download as HTML if popup blocked
     const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
     downloadBlob(blob, `climate-risk-report-${dateStamp()}.html`);
   }

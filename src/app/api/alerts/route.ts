@@ -68,6 +68,9 @@ export async function POST(request: Request) {
     if (![input.lat, input.lon, input.floodScore, input.droughtScore].every(Number.isFinite) ||
         Math.abs(input.lat) > 90 || Math.abs(input.lon) > 180 ||
         [input.floodScore, input.droughtScore].some(score => score < 0 || score > 1) ||
+        (input.analysisType != null && input.analysisType !== 'assessment' && input.analysisType !== 'prediction') ||
+        (input.method != null && (typeof input.method !== 'string' || input.method.length > 64)) ||
+        (input.horizonDays != null && (!Number.isInteger(input.horizonDays) || input.horizonDays < 1 || input.horizonDays > 90)) ||
         (input.locationLabel != null && (typeof input.locationLabel !== 'string' || input.locationLabel.length > 120))) {
       return NextResponse.json({ error: 'Invalid environmental indicator' }, { status: 400 });
     }
@@ -84,7 +87,10 @@ export async function POST(request: Request) {
         'alert_created',
         {
           user: access.user.email,
-          details: `${alert.type} alert: score ${alert.score}% at ${alert.location.lat}, ${alert.location.lon}`,
+          analysisType: alert.analysisType,
+          method: alert.method ?? null,
+          horizonDays: alert.horizonDays ?? null,
+          details: `[${alert.analysisType}] ${alert.type} alert: score ${alert.score}/100 at ${alert.location.lat}, ${alert.location.lon}`,
           time: new Date().toISOString()
         }
       );

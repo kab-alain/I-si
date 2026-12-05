@@ -7,6 +7,9 @@ import { AlertBanner } from '@/components/alert-banner';
 import { useEarlyWarningAlerts } from '@/hooks/use-early-warning-alerts';
 import { RiskRecommendations } from '@/components/risk-recommendations';
 import type { LocationAssessment } from '@/lib/server/location-assessment';
+import type { LocationPrediction } from '@/lib/server/location-prediction';
+import { predictionReportSection } from '@/components/future-predictions-card';
+import { useLocationPredictions } from '@/hooks/use-location-predictions';
 
 const fmt = (n: number | null | undefined, unit = '', digits = 1) =>
   n == null || !Number.isFinite(n) ? 'Unavailable' : `${n.toFixed(digits)}${unit}`;
@@ -17,7 +20,7 @@ const level = (n: number | null) =>
 const score = (n: number | null) =>
   n === null ? 'Unavailable' : `${Math.round(n * 100)} / 100 · ${level(n)} (provisional screen)`;
 
-export function assessmentReport(a: LocationAssessment) {
+export function assessmentReport(a: LocationAssessment, p?: LocationPrediction | null) {
   const missingText =
     a.missingInputs.length > 0 ? ` Missing inputs: ${a.missingInputs.join('; ')}.` : '';
   const spectralText = a.spectral
@@ -33,6 +36,7 @@ export function assessmentReport(a: LocationAssessment) {
     droughtRisk: a.drought,
     timestamp: a.generatedAt,
     timeRange: a.from && a.asOf ? `${a.from} to ${a.asOf}` : 'Observations unavailable',
+    prediction: p ? predictionReportSection(p) : undefined,
     assessment:
       `Provisional physical hazard screen (${a.method}, unvalidated) · ${a.source} · ${a.resolution}. ` +
       `Peak daily rain ${fmt(a.peak, ' mm/day')}, 7-day total ${fmt(a.rain7, ' mm')}, ` +
@@ -90,11 +94,14 @@ export function CurrentAssessmentCard({
   actions?: boolean;
 }) {
   const { data: a, isLoading, error } = useLocationAnalytics(lat, lon);
+  const { data: prediction } = useLocationPredictions(lat, lon, actions && lat != null && lon != null);
   const { alerts, dismissAlert } = useEarlyWarningAlerts({
     lat,
     lon,
     floodScore: a?.flood ?? undefined,
     droughtScore: a?.drought ?? undefined,
+    analysisType: 'assessment',
+    method: a?.method,
     locationLabel: a?.district.name,
     enabled: actions && a?.flood != null && a?.drought != null && !a.isStale,
   });
@@ -243,7 +250,7 @@ export function CurrentAssessmentCard({
                     compact
                   />
                 )}
-                <DownloadReportIconButton reportData={assessmentReport(a)} />
+                <DownloadReportIconButton reportData={assessmentReport(a, prediction)} />
               </>
             )}
           </>

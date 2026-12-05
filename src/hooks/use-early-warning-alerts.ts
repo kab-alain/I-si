@@ -9,6 +9,9 @@ interface UseEarlyWarningAlertsOptions {
   lon?: number | null;
   floodScore?: number;
   droughtScore?: number;
+  analysisType?: 'assessment' | 'prediction';
+  method?: string;
+  horizonDays?: number | null;
   locationLabel?: string;
   enabled?: boolean;
 }
@@ -21,6 +24,9 @@ export function useEarlyWarningAlerts({
   lon,
   floodScore = 0,
   droughtScore = 0,
+  analysisType = 'assessment',
+  method,
+  horizonDays = null,
   locationLabel,
   enabled = true,
 }: UseEarlyWarningAlertsOptions) {
@@ -31,7 +37,7 @@ export function useEarlyWarningAlerts({
   const evaluate = useCallback(async () => {
     if (!enabled || lat == null || lon == null) return;
 
-    const key = `${lat.toFixed(4)},${lon.toFixed(4)},${floodScore.toFixed(2)},${droughtScore.toFixed(2)}`;
+    const key = `${analysisType},${lat.toFixed(4)},${lon.toFixed(4)},${floodScore.toFixed(2)},${droughtScore.toFixed(2)}`;
     if (lastEvaluatedRef.current === key) return;
     lastEvaluatedRef.current = key;
 
@@ -44,6 +50,9 @@ export function useEarlyWarningAlerts({
           lon,
           floodScore,
           droughtScore,
+          analysisType,
+          method,
+          horizonDays,
           locationLabel,
           userEmail: user?.email,
           user: user?.email || 'anonymous',
@@ -63,7 +72,7 @@ export function useEarlyWarningAlerts({
     } catch {
       // Non-blocking — risk display still works
     }
-  }, [enabled, lat, lon, floodScore, droughtScore, locationLabel, user?.email]);
+  }, [enabled, lat, lon, floodScore, droughtScore, analysisType, method, horizonDays, locationLabel, user?.email]);
 
   useEffect(() => {
     evaluate();

@@ -10,8 +10,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Download, RefreshCw, Calendar, History, TrendingUp } from 'lucide-react';
 import { useHistoricalTemperature, useHistoricalPrecipitation, useClimateStatistics, useMultiLocationComparison, useHumidityData, useWindData, useSolarRadiationData } from '@/hooks/use-historical-climate-data';
 import { useLocationAnalytics } from '@/hooks/use-location-analytics';
+import { useLocationPredictions } from '@/hooks/use-location-predictions';
 import { DownloadReportIconButton } from '@/components/download-report-button';
 import { CurrentAssessmentCard, assessmentReport } from '@/components/current-assessment-card';
+import { FuturePredictionsCard } from '@/components/future-predictions-card';
 import { TemperatureChart } from '@/components/charts/temperature-chart';
 import { PrecipitationChart } from '@/components/charts/precipitation-chart';
 import { ComparisonChart } from '@/components/charts/comparison-chart';
@@ -64,6 +66,7 @@ function DashboardContent() {
 
   // Default location for dashboard report (Kigali / Nyarugenge District)
   const { data: locationRisk } = useLocationAnalytics(-1.9536, 30.0606, viewMode === 'current');
+  const { data: locationPred } = useLocationPredictions(-1.9536, 30.0606, viewMode === 'current');
 
   // Track previous summary to prevent unnecessary updates
   const prevSummaryRef = useRef<string | null>(null);
@@ -186,7 +189,9 @@ function DashboardContent() {
                 Export
               </Button>
 
-              {locationRisk && <DownloadReportIconButton reportData={assessmentReport(locationRisk)}/>}
+              {locationRisk && (
+                <DownloadReportIconButton reportData={assessmentReport(locationRisk, locationPred)} />
+              )}
             </div>
           )}
         </div>
@@ -199,7 +204,10 @@ function DashboardContent() {
         {viewMode === 'current' && (
           /* Current Insights Mode */
           <>
-            <div className="mb-6"><CurrentAssessmentCard lat={-1.9536} lon={30.0606}/></div>
+            <div className="grid lg:grid-cols-2 gap-6 mb-6">
+              <CurrentAssessmentCard lat={-1.9536} lon={30.0606} />
+              <FuturePredictionsCard lat={-1.9536} lon={30.0606} />
+            </div>
             {stats && !statsLoading && (
               <div className="mb-8">
                 <StatisticsCards stats={stats} period={timeRange} />

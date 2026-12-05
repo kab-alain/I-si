@@ -71,10 +71,10 @@ export function AlertsManagementPanel() {
           <div>
             <CardTitle className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-amber-500" />
-              Early Warning Alerts
+              Environmental Indicator Alerts
             </CardTitle>
             <CardDescription>
-              Manage flood and drought risk alerts generated when thresholds are exceeded.
+              Manage recorded flood and drought indicator alerts, labelled by current assessment vs experimental future prediction.
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={fetchAlerts} disabled={loading}>
@@ -96,7 +96,7 @@ export function AlertsManagementPanel() {
           </div>
         ) : alerts.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-6">
-            No alerts recorded yet. Alerts are generated when flood risk exceeds 80% or drought risk exceeds 75%.
+            No alerts recorded yet. Alerts are generated when flood risk exceeds 80/100 or drought risk exceeds 75/100.
           </p>
         ) : (
           <div className="space-y-3 max-h-[400px] overflow-y-auto">
@@ -114,7 +114,12 @@ export function AlertsManagementPanel() {
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-medium capitalize">{alert.type} — {alert.score}%</span>
+                    <span className="font-medium capitalize">{alert.type} — {alert.score}/100</span>
+                    <Badge variant="secondary" className="text-xs">
+                      {alert.analysisType === 'prediction'
+                        ? `Future Prediction${alert.horizonDays ? ` (${alert.horizonDays}d)` : ''}`
+                        : 'Current Assessment'}
+                    </Badge>
                     <Badge variant={alert.severity === 'critical' ? 'destructive' : 'default'} className="text-xs">
                       {alert.severity}
                     </Badge>
@@ -125,6 +130,7 @@ export function AlertsManagementPanel() {
                   <p className="text-xs text-muted-foreground mt-1">{alert.message}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {new Date(alert.createdAt).toLocaleString()}
+                    {alert.method ? ` · ${alert.method}` : ''}
                   </p>
                 </div>
                 <div className="flex gap-1 shrink-0">

@@ -133,6 +133,25 @@ export async function initDb() {
           action TEXT NOT NULL,
           data JSONB NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS environmental_analyses (
+          id BIGSERIAL PRIMARY KEY,
+          analysis_type VARCHAR(20) NOT NULL CHECK (analysis_type IN ('assessment', 'prediction')),
+          hazard_type VARCHAR(20) NOT NULL CHECK (hazard_type IN ('flood', 'drought', 'combined')),
+          method VARCHAR(64) NOT NULL,
+          status VARCHAR(40) NOT NULL,
+          district VARCHAR(120),
+          lat DOUBLE PRECISION NOT NULL,
+          lon DOUBLE PRECISION NOT NULL,
+          generated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          observed_from DATE,
+          observed_to DATE,
+          horizon_days INTEGER,
+          target_from DATE,
+          target_to DATE,
+          score DOUBLE PRECISION,
+          classification VARCHAR(32),
+          payload JSONB NOT NULL
+        );
       `);
       await client.query('COMMIT');
     } catch (error) {
