@@ -77,6 +77,15 @@ export async function getUserByEmailAndRole(
   return user;
 }
 
+export async function getUserById(userId: string): Promise<User | null> {
+  const res = await query(
+    `SELECT ${USER_SELECT} FROM users WHERE id = $1`,
+    [userId]
+  );
+  if (res.rows.length === 0) return null;
+  return mapUser(res.rows[0]);
+}
+
 /**
  * Gets all registered users (for admin dashboard).
  */
@@ -101,5 +110,26 @@ export async function updateUserApprovalStatus(
     [approvalStatus, userId]
   );
   if (res.rows.length === 0) return null;
+  return mapUser(res.rows[0]);
+}
+
+/**
+ * Update non-admin user role permission (`public_user` <-> `analyst`, admin action).
+ * Revokes existing sessions for that user so new permissions take effect immediately.
+ */
+export async function updateNonAdminUserRole(
+  userId: string,
+  nextRole: 'public_user' | 'analyst'
+): Promise<User | null> {
+  const res = await query(
+    `UPDATE users
+     SET role = $1,
+         approval_status = 'approved'
+     WHERE id = $2 AND role IN ('public_user', 'analyst')
+     RETURNING ${USER_SELECT}`,
+    [nextRole, userId]
+  );
+  if (res.rows.length === 0) return null;
+  await query('DELETE FROM auth_sessions WHERE user_id = $1', [userId]);
   return mapUser(res.rows[0]);
 }

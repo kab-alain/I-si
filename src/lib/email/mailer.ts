@@ -279,10 +279,10 @@ Your Subscription Settings:
             <div style="background: white; padding: 20px; border: 1px solid #e2e8f0; border-left: 4px solid #10b981; margin: 20px 0;">
               <h3 style="margin-top: 0; color: #10b981; font-size: 16px;">What to Expect</h3>
               <ul style="margin: 10px 0; padding-left: 20px;">
-                <li>Timely alerts for extreme weather events</li>
-                <li>Heat waves, floods, droughts, and storms</li>
-                <li>Actionable recommendations</li>
-                <li>Real-time weather data from Open-Meteo</li>
+                <li>Analyst-reviewed indicative flood and drought notifications for your area</li>
+                <li>Clear labels separating current hazard screens from experimental 7-day / 30-day predictions</li>
+                <li>Data provenance (NASA POWER, Open-Meteo, REMA 2018 baseline) and methodology limitations</li>
+                <li>For official forecasts or emergency warnings, always consult Meteo Rwanda and national competent authorities</li>
               </ul>
             </div>
 

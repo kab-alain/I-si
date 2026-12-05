@@ -36,6 +36,7 @@ import { ClimateIndicesDashboard } from './components/climate-indices-dashboard'
 import { ExtremeWeatherEvents } from './components/extreme-weather-events';
 import { HistoricalMode } from './components/historical-mode';
 import { InsightsAIHelper } from '@/components/insights-ai-helper';
+import { AlertsManagementPanel } from '@/components/alerts-management-panel';
 import {
   DEFAULT_DISTRICT_NAME,
   RWANDA_PROVINCES,
@@ -388,13 +389,14 @@ function DashboardContent() {
 
             <div className="lg:col-span-2">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="grid w-full grid-cols-3 lg:grid-cols-6">
+                <TabsList className="grid w-full grid-cols-3 lg:grid-cols-7">
                   <TabsTrigger value="overview">Overview</TabsTrigger>
                   <TabsTrigger value="detailed">Detailed</TabsTrigger>
                   <TabsTrigger value="comparison">Compare</TabsTrigger>
                   <TabsTrigger value="satellite">Satellite</TabsTrigger>
                   <TabsTrigger value="indices">Indices</TabsTrigger>
                   <TabsTrigger value="extreme">Extreme</TabsTrigger>
+                  <TabsTrigger value="reviews">Reviews</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="overview" className="mt-6 space-y-6">
@@ -659,6 +661,10 @@ function DashboardContent() {
                     lon={selectedDistrict.lon}
                     locationName={districtLabel}
                   />
+                </TabsContent>
+
+                <TabsContent value="reviews" className="mt-6">
+                  <AlertsManagementPanel />
                 </TabsContent>
               </Tabs>
             </div>

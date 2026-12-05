@@ -67,7 +67,7 @@ export function generateWeatherAlertEmail(
   const locationStr = subscription.location || `${subscription.coordinates.lat.toFixed(2)}°, ${subscription.coordinates.lon.toFixed(2)}°`;
 
   // Email subject
-  const subject = `${severityIcon} Environmental Notification: ${alerts.length} ${highestSeverity.toUpperCase()} event${alerts.length > 1 ? 's' : ''} in ${locationStr}`;
+  const subject = `${severityIcon} Indicative Environmental Notification (Analyst-Reviewed): ${alerts.length} ${highestSeverity.toUpperCase()} indicator${alerts.length > 1 ? 's' : ''} in ${locationStr}`;
 
   // HTML email
   const html = `
@@ -76,24 +76,24 @@ export function generateWeatherAlertEmail(
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Environmental Notification</title>
+        <title>Indicative Environmental Notification</title>
       </head>
       <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background: #f5f5f5;">
         <!-- Header -->
         <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
-          <h1 style="color: white; margin: 0; font-size: 24px;">${severityIcon} Environmental Notification</h1>
-          <p style="color: rgba(255, 255, 255, 0.9); margin: 10px 0 0 0; font-size: 16px;">${escapeHtml(locationStr)}</p>
+          <h1 style="color: white; margin: 0; font-size: 22px;">${severityIcon} Indicative Environmental Notification</h1>
+          <p style="color: rgba(255, 255, 255, 0.9); margin: 10px 0 0 0; font-size: 15px;">${escapeHtml(locationStr)} · Analyst-Reviewed ISI Advisory</p>
         </div>
 
         <!-- Alert Badge -->
-        <div style="background: ${getSeverityColor(highestSeverity)}; color: white; padding: 15px; text-align: center; font-weight: bold; font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">
-          ${highestSeverity} Severity Alert
+        <div style="background: ${getSeverityColor(highestSeverity)}; color: white; padding: 14px; text-align: center; font-weight: bold; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px;">
+          ${highestSeverity} Indicative Risk Level (Not an Official National Warning)
         </div>
 
         <!-- Main Content -->
         <div style="background: white; padding: 30px; border-radius: 0 0 10px 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-          <p style="margin-top: 0; font-size: 16px; color: #555;">
-            We've detected <strong>${alerts.length}</strong> active weather alert${alerts.length > 1 ? 's' : ''} for your location. Please review the details below and compare them with local observations.
+          <p style="margin-top: 0; font-size: 15px; color: #555;">
+            An authorized ISI Analyst has reviewed and approved <strong>${alerts.length}</strong> indicative environmental risk notification${alerts.length > 1 ? 's' : ''} matching your subscription area. This is an academic REMA case-study advisory — consult <strong>Meteo Rwanda</strong> for official weather forecasts and national competent authorities for disaster warnings or emergency instructions.
           </p>
 
           <!-- Alerts -->

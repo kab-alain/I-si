@@ -96,12 +96,14 @@ export function ClimateNotifications() {
 
         {isEnabled && (
           <div className="space-y-2 pt-2 border-t">
-            <p className="text-xs font-medium">Alert Types:</p>
+            <p className="text-xs font-medium">Supported Indicative Notification Categories:</p>
             <div className="space-y-1 text-xs text-muted-foreground">
-              <p>✓ Flood risk warnings</p>
-              <p>✓ Temperature extremes</p>
-              <p>✓ Drought conditions</p>
-              <p>✓ Weather anomalies</p>
+              <p>✓ Analyst-reviewed flood risk indicators</p>
+              <p>✓ Analyst-reviewed drought risk indicators</p>
+              <p>✓ Current assessment vs experimental prediction labels</p>
+              <p className="text-[11px] pt-1">
+                Informational research notifications only — consult Meteo Rwanda and national authorities for official forecasts or warnings.
+              </p>
             </div>
           </div>
         )}

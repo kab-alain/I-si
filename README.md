@@ -2,7 +2,7 @@
 
 ISI App is an academic Rwanda Environment Management Authority (REMA) case study supporting environmental monitoring, current physical hazard screening, GIS visualization, dashboards/reports and adaptation planning. ISI is not an official meteorological forecasting service or national disaster warning authority, and ISI screening models are not REMA operational systems.
 
-See [Phase 2 implementation and security report](docs/phase-2-rema-alignment.md) for authentication and access controls, [Phase 3 environmental assessment report](docs/phase-3-environmental-assessment.md) for current environmental data integration, [Phase 4 predictive risk analysis report](docs/phase-4-predictive-risk-analysis.md) for the distinct 7-day flood and 30-day drought predictive workflows, and [Phase 5 GIS, dashboards, reporting, and AI grounding report](docs/phase-5-gis-dashboards-reporting.md) for administrative map layers, district filtering, current-vs-future risk comparisons, analytical reports, and grounded AI Chat verification.
+See [Phase 2 implementation and security report](docs/phase-2-rema-alignment.md) for authentication and access controls, [Phase 3 environmental assessment report](docs/phase-3-environmental-assessment.md) for current environmental data integration, [Phase 4 predictive risk analysis report](docs/phase-4-predictive-risk-analysis.md) for the distinct 7-day flood and 30-day drought predictive workflows, [Phase 5 GIS, dashboards, reporting, and AI grounding report](docs/phase-5-gis-dashboards-reporting.md) for administrative map layers, district filtering, current-vs-future risk comparisons, analytical reports, and grounded AI Chat verification, and [Phase 6 notifications, roles, and database persistence report](docs/phase-6-notifications-roles-db.md) for PostgreSQL schema alignment, server-side RBAC, and the Analyst notification review & approval workflow.
 
 ## Video Demo
 
@@ -18,6 +18,7 @@ See [Phase 2 implementation and security report](docs/phase-2-rema-alignment.md)
 - **Interactive GIS Visualization (`/map` & `/api/boundaries/districts`)**: Mapbox GL JS map featuring Rwanda's 30 ADM2 district boundaries (geoBoundaries 2012, CC BY 4.0), mutually exclusive REMA 2018 Table 3.12 historical exposure and vulnerability choropleth layers, Rwanda-applicable NASA GIBS satellite layers (with corrected AIRS daily precipitation and MODIS static water mask metadata/legends), configured Sentinel Hub WMTS layers, Province/District geographical filtering, hover baseline tooltips, and a docked panel comparing current assessments against experimental future predictions.
 - **Geographical Insights Dashboard (`/insights`)**: Province and 30-district geographical filter driving historical NASA POWER observation charts, five-province benchmark comparison, current environmental assessment, 7-day flood and 30-day drought predictions, side-by-side Current vs Future Risk Change comparison, Sentinel-2 L2A satellite indicators, and Open-Meteo Archive threshold exceedances. Standardized SPI/SPEI/PDSI remain withheld until a 30-year monthly reference distribution pipeline is integrated.
 - **Analytical Reporting & Grounded AI Chat**: Exportable printable PDF/HTML, CSV, and JSON analytical reports with hazard scope filtering (`combined`, `flood`, `drought`), region/province metadata, analytical windows/horizons, data sources & spatial resolutions, methodology equations, itemized contributing factors, separate REMA 2018 vulnerability baseline, and limitations. AI Chat resolves all 30 Rwanda districts and strictly enforces five-category separation and anti-fabrication guardrails.
+- **Analyst-Reviewed Environmental Notifications & PostgreSQL Persistence (`/api/alerts`, `/api/notifications/send`, `/api/admin/config`)**: Assessments and predictions persist in PostgreSQL `environmental_analyses` (distinguished by `analysis_type` and `target_at`). Valid, fresh threshold exceedances queue as `pending_review` in `risk_alerts` and require authorized Analyst/Admin approval before public display or email delivery, with subscriber preference/radius/cadence checks, `dedupe_key` duplicate suppression, and `notification_deliveries` status tracking. Strict server-side RBAC enforces `Public`, `Analyst`, and `Admin` roles and blocks unauthorized privilege escalation.
 
 ## Active Data Sources & Resolutions
 
@@ -76,6 +77,7 @@ npm run build
 node --test tests/phase3-environmental-assessment.mjs
 node --test tests/phase4-predictive-analysis.mjs
 node --test tests/phase5-gis-dashboards-reporting.mjs
+node --test tests/phase6-notifications-roles-db.mjs
 ```
 
 ## Error & Missing-Data Handling

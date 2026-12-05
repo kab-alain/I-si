@@ -273,9 +273,14 @@ export function CurrentAssessmentCard({
     lon,
     floodScore: a?.flood ?? undefined,
     droughtScore: a?.drought ?? undefined,
+    analysisId: (a as (LocationAssessment & { analysisId?: number | null }) | undefined)?.analysisId ?? null,
     analysisType: 'assessment',
     method: a?.method,
-    locationLabel: a?.district.name,
+    dataFreshnessAsOf: a?.asOf ?? null,
+    isStale: a?.isStale ?? false,
+    district: a?.district.name ?? null,
+    locationLabel: a?.district.name ? `${a.district.name} District` : undefined,
+    sourceSummary: a ? `${a.source} (${a.resolution})` : null,
     enabled: actions && a?.flood != null && a?.drought != null && !a.isStale,
   });
 

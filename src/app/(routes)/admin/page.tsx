@@ -9,6 +9,7 @@ import { Users, BellRing, CalendarDays, ShieldCheck, RefreshCw, AlertCircle, Fil
 import { Badge } from '@/components/ui/badge';
 import { AlertsManagementPanel } from '@/components/alerts-management-panel';
 import { AuditLogsPanel } from '@/components/audit-logs-panel';
+import { AdminConfigPanel } from '@/components/admin-config-panel';
 import toast from 'react-hot-toast';
 
 interface UserRecord {
@@ -131,6 +132,22 @@ function DashboardContent() {
     }
   };
 
+  const handleRoleChange = async (userId: string, role: 'public_user' | 'analyst') => {
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, action: 'set_role', role }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Role update failed');
+      toast.success(data.message);
+      fetchDashboardData(true);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update role');
+    }
+  };
+
   const pendingAnalysts = users.filter((u) => u.role === 'analyst' && u.approvalStatus === 'pending');
 
   return (
@@ -202,7 +219,7 @@ function DashboardContent() {
                 <CardContent>
                   <div className="text-2xl font-bold">{stats?.byFrequency.immediate || 0}</div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Dispatched immediately upon anomaly detection
+                    Dispatched after authorized Analyst review and approval
                   </p>
                 </CardContent>
               </Card>
@@ -288,8 +305,22 @@ function DashboardContent() {
                                     Reject
                                   </Button>
                                 </div>
+                              ) : user.role !== 'admin' ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs"
+                                  onClick={() =>
+                                    handleRoleChange(
+                                      user.id,
+                                      user.role === 'analyst' ? 'public_user' : 'analyst'
+                                    )
+                                  }
+                                >
+                                  Set {user.role === 'analyst' ? 'Public' : 'Analyst'}
+                                </Button>
                               ) : (
-                                <span className="text-xs text-muted-foreground">—</span>
+                                <span className="text-xs text-muted-foreground">Protected</span>
                               )}
                             </td>
                           </tr>
@@ -314,9 +345,13 @@ function DashboardContent() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <h3 className="text-sm font-semibold">PostgreSQL Databases</h3>
+                  <h3 className="text-sm font-semibold">PostgreSQL Relational Schema</h3>
                   <p className="text-xs text-muted-foreground">
-                    All Analyst and Public users are registered inside the PostgreSQL database table <code>users</code>. Verified logins and active OTP credentials are dynamically cleaned from <code>otps</code> table on execution.
+                    Accounts, sessions, environmental analyses, analyst-reviewed alerts, notification
+                    deliveries, system settings, and audit logs are persisted in PostgreSQL
+                    (<code>users</code>, <code>auth_sessions</code>, <code>environmental_analyses</code>,{' '}
+                    <code>risk_alerts</code>, <code>notification_deliveries</code>,{' '}
+                    <code>subscriptions</code>, <code>system_settings</code>, <code>audit_logs</code>).
                   </p>
                 </div>
 
@@ -342,6 +377,11 @@ function DashboardContent() {
                 </div>
               </CardContent>
             </Card>
+          </div>
+
+          {/* System Configuration & Authorized Data Sources */}
+          <div className="my-8">
+            <AdminConfigPanel />
           </div>
 
           {/* Early Warning Alerts & Audit Logs */}

@@ -2,6 +2,7 @@
 
 import { Navigation } from '@/components/navigation';
 import { NotifyMe } from '@/components/notify-me';
+import { ApprovedAdvisoriesFeed } from '@/components/approved-advisories-feed';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Bell, CheckCircle, Mail, MapPin, Settings, Zap } from 'lucide-react';
 import { AuthGuard } from '@/components/auth-guard';
@@ -63,6 +64,11 @@ export default function NotificationsPage() {
                 </CardDescription>
               </CardHeader>
             </Card>
+          </div>
+
+          {/* Approved Indicative Environmental Advisories (Analyst-Reviewed) */}
+          <div className="mb-10">
+            <ApprovedAdvisoriesFeed />
           </div>
 
           {/* Main Subscription Form */}
@@ -127,22 +133,22 @@ export default function NotificationsPage() {
                     <li className="flex items-start space-x-3">
                       <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                       <div>
-                        <strong>Actionable Recommendations</strong>
-                        <p className="text-sm text-muted-foreground">Practical safety tips and precautions</p>
+                        <strong>Analyst Review &amp; Approval</strong>
+                        <p className="text-sm text-muted-foreground">Public notifications are reviewed and approved by an authorized ISI Analyst before delivery</p>
                       </div>
                     </li>
                     <li className="flex items-start space-x-3">
                       <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                       <div>
-                        <strong>Event Duration</strong>
-                        <p className="text-sm text-muted-foreground">Start and end dates for planning</p>
+                        <strong>Analytical Period &amp; Horizon</strong>
+                        <p className="text-sm text-muted-foreground">Explicit distinction between current screening assessments and experimental 7d/30d predictions</p>
                       </div>
                     </li>
                     <li className="flex items-start space-x-3">
                       <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                       <div>
-                        <strong>Provider data</strong>
-                        <p className="text-sm text-muted-foreground">Powered by Open-Meteo weather data</p>
+                        <strong>Transparent Sources &amp; Boundaries</strong>
+                        <p className="text-sm text-muted-foreground">NASA POWER &amp; Open-Meteo indicators — consult Meteo Rwanda and competent authorities for official forecasts or warnings</p>
                       </div>
                     </li>
                   </ul>
