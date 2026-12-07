@@ -57,30 +57,30 @@ export function Navigation() {
 
   return (
     <nav className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container mx-auto px-4">
-        <div className="flex h-16 items-center justify-between">
-          <div className="flex items-center space-x-8">
-            <Link href="/" className="flex items-center space-x-2">
-              <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center">
+      <div className="max-w-screen-2xl mx-auto px-4">
+        <div className="flex h-16 items-center justify-between gap-2">
+          <div className="flex items-center space-x-4 xl:space-x-6 min-w-0">
+            <Link href="/" className="flex items-center space-x-2 shrink-0">
+              <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center shrink-0">
                 <span className="text-primary-foreground font-bold text-sm">I</span>
               </div>
-              <span className="font-bold text-xl">I-si</span>
+              <span className="font-bold text-xl whitespace-nowrap">I-si</span>
             </Link>
-            
-            <div className="hidden md:flex items-center space-x-1">
+
+            <div className="hidden lg:flex items-center space-x-1">
               {navigation.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <Link key={item.name} href={item.href}>
+                  <Link key={item.name} href={item.href} className="shrink-0">
                     <Button
                       variant={pathname === item.href ? 'default' : 'ghost'}
                       size="sm"
                       className={cn(
-                        'flex items-center space-x-2',
+                        'flex items-center space-x-1.5 whitespace-nowrap px-2.5',
                         pathname === item.href && 'bg-primary text-primary-foreground'
                       )}
                     >
-                      <Icon className="h-4 w-4" />
+                      <Icon className="h-4 w-4 shrink-0" />
                       <span>{item.name}</span>
                     </Button>
                   </Link>
@@ -88,19 +88,19 @@ export function Navigation() {
               })}
             </div>
           </div>
-          
-          <div className="hidden lg:flex items-center">
+
+          <div className="hidden 2xl:flex items-center shrink-0">
             <LiveLocation />
           </div>
-          
-          <div className="flex items-center space-x-2">
-            <Link href="/notifications">
+
+          <div className="flex items-center space-x-2 shrink-0">
+            <Link href="/notifications" className="shrink-0">
               <Button
                 variant={pathname === '/notifications' ? 'default' : 'outline'}
                 size="sm"
-                className="flex items-center space-x-2"
+                className="flex items-center space-x-2 whitespace-nowrap"
               >
-                <Bell className="h-4 w-4" />
+                <Bell className="h-4 w-4 shrink-0" />
                 <span className="hidden sm:inline">Get Alerts</span>
               </Button>
             </Link>
@@ -108,15 +108,15 @@ export function Navigation() {
 
             {/* AUTHENTICATION SESSION TRIGGER CONTROLS - DESKTOP */}
             {mounted && isAuthenticated && user ? (
-              <div className="hidden sm:flex items-center gap-2 border-l pl-3 ml-1">
+              <div className="hidden sm:flex items-center gap-2 border-l pl-3 ml-1 shrink-0">
                 <div className="flex flex-col items-end mr-1">
                   <span className="text-xs font-semibold max-w-[120px] truncate">{user.name}</span>
                   {getRoleBadge(user.role)}
                 </div>
-                <Button 
+                <Button
                   onClick={logout}
-                  variant="ghost" 
-                  size="icon" 
+                  variant="ghost"
+                  size="icon"
                   title="Log Out"
                   className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                 >
@@ -125,7 +125,7 @@ export function Navigation() {
               </div>
             ) : (
               mounted && (
-                <div className="hidden sm:flex items-center gap-1.5 border-l pl-3 ml-1">
+                <div className="hidden sm:flex items-center gap-1.5 border-l pl-3 ml-1 shrink-0">
                   <Button
                     onClick={() => {
                       setAuthModalTab('login');
@@ -133,7 +133,7 @@ export function Navigation() {
                     }}
                     variant="ghost"
                     size="sm"
-                    className="text-xs gap-1.5 px-2"
+                    className="text-xs gap-1.5 px-2 whitespace-nowrap"
                   >
                     <LogIn className="h-3.5 w-3.5" />
                     <span>Log In</span>
@@ -144,7 +144,7 @@ export function Navigation() {
                       setAuthModalOpen(true);
                     }}
                     size="sm"
-                    className="text-xs gap-1.5 px-3"
+                    className="text-xs gap-1.5 px-3 whitespace-nowrap"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
                     <span>Sign Up</span>
@@ -153,11 +153,11 @@ export function Navigation() {
               )
             )}
 
-            {/* Mobile Hamburger Menu Toggle Button */}
+            {/* Mobile & Tablet Hamburger Menu Toggle Button */}
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden text-foreground ml-1"
+              className="lg:hidden text-foreground ml-1"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle navigation menu"
             >
@@ -167,9 +167,9 @@ export function Navigation() {
         </div>
       </div>
 
-      {/* Mobile Drawer Menu */}
+      {/* Mobile & Tablet Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t bg-background/95 backdrop-blur px-4 pt-3 pb-6 space-y-3">
+        <div className="lg:hidden border-t bg-background/95 backdrop-blur px-4 pt-3 pb-6 space-y-3">
           <div className="flex flex-col space-y-1">
             {navigation.map((item) => {
               const Icon = item.icon;
@@ -252,7 +252,7 @@ export function Navigation() {
           )}
         </div>
       )}
-      
+
       {/* Global Auth Modal portal */}
       <AuthModal />
     </nav>

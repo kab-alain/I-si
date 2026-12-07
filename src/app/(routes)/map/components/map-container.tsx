@@ -2,7 +2,16 @@
 
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import Map, { MapRef, Source, Layer, Marker } from 'react-map-gl/mapbox';
+import Map, {
+  MapRef,
+  Source,
+  Layer,
+  Marker,
+  NavigationControl,
+  ScaleControl,
+  FullscreenControl,
+  AttributionControl,
+} from 'react-map-gl/mapbox';
 import type { MapMouseEvent } from 'react-map-gl/mapbox';
 import { useQuery } from '@tanstack/react-query';
 import { RWANDA_CENTER, getRwandaZoomLevel } from '@/lib/utils/geo-utils';
@@ -63,6 +72,25 @@ export function MapContainer({
   onDistrictDetected,
 }: MapContainerProps) {
   const mapRef = useRef<MapRef>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Automatically resize Mapbox canvas when the sidebar is dragged, collapsed, or viewport changes
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let rafId: number | null = null;
+    const observer = new ResizeObserver(() => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        mapRef.current?.resize();
+      });
+    });
+    observer.observe(el);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, []);
 
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showPopup, setShowPopup] = useState(true);
@@ -344,7 +372,7 @@ export function MapContainer({
 
   return (
     <ErrorBoundary>
-      <div className="w-full h-full relative">
+      <div ref={containerRef} className="w-full h-full relative">
         {/* Map Action Controls */}
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 flex gap-2 flex-wrap justify-center">
           <Button
@@ -381,7 +409,7 @@ export function MapContainer({
 
         {/* Hovered District REMA 2018 Context Tooltip */}
         {hoveredDistrict && showAnyDistrictLayer && (
-          <div className="hidden sm:block absolute bottom-4 left-4 z-10 max-w-xs rounded-lg border bg-background/95 backdrop-blur px-3 py-2 shadow-lg text-xs pointer-events-none">
+          <div className="hidden sm:block absolute bottom-16 left-4 z-10 max-w-xs rounded-lg border bg-background/95 backdrop-blur px-3 py-2 shadow-lg text-xs pointer-events-none">
             <p className="font-semibold text-foreground">
               {hoveredDistrict.name} District · {hoveredDistrict.province}
             </p>
@@ -432,6 +460,16 @@ export function MapContainer({
           attributionControl={false}
           reuseMaps={true}
         >
+          {/* Native Mapbox Navigation (Zoom +/−, Compass), Fullscreen, Metric Scale Bar & Attribution */}
+          <NavigationControl position="top-right" showCompass={true} />
+          <FullscreenControl position="top-right" />
+          <ScaleControl position="bottom-left" unit="metric" maxWidth={140} />
+          <AttributionControl
+            position="bottom-left"
+            compact={true}
+            customAttribution="REMA 2018 · geoBoundaries (CC BY 4.0) · Open-Meteo & Copernicus (CC BY 4.0) · NASA POWER"
+          />
+
           {/* Marker for Selected Location */}
           {analyticsCoordinates && (
             <Marker

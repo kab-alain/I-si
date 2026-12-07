@@ -16,7 +16,11 @@ import {
   MapPin,
   AlertCircle,
   Scale,
+  GripVertical,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useResizablePanel } from '@/hooks/use-resizable-panel';
+import { PANEL_SIZE_PRESETS } from '@/lib/utils/panel-resize';
 
 import { useLocationAnalytics } from '@/hooks/use-location-analytics';
 import { useLocationPredictions } from '@/hooks/use-location-predictions';
@@ -39,6 +43,14 @@ export interface ClimateRiskPopupProps {
 
 export function ClimateRiskPopup({ coordinates, onClose }: ClimateRiskPopupProps) {
   const [activeTab, setActiveTab] = useState('overview');
+  const resize = useResizablePanel({
+    edge: 'left',
+    storageKey: PANEL_SIZE_PRESETS.climatePopup.storageKey,
+    defaultWidth: PANEL_SIZE_PRESETS.climatePopup.defaultWidth,
+    minWidth: PANEL_SIZE_PRESETS.climatePopup.minWidth,
+    maxWidth: PANEL_SIZE_PRESETS.climatePopup.maxWidth,
+    viewportRatioCap: PANEL_SIZE_PRESETS.climatePopup.viewportRatioCap,
+  });
   const { lat, lon } = coordinates;
   const { data: a, isFetching: isRefreshing } = useLocationAnalytics(lat, lon);
   const { data: p } = useLocationPredictions(lat, lon);
@@ -66,8 +78,36 @@ export function ClimateRiskPopup({ coordinates, onClose }: ClimateRiskPopupProps
   return (
     <aside
       aria-label="Climate Risk, Future Predictions & Agriculture Panel"
-      className="absolute top-0 sm:top-2 right-0 sm:right-2 bottom-0 sm:bottom-2 z-30 w-full sm:w-[490px] md:w-[520px] max-w-full bg-background/95 backdrop-blur-md text-foreground rounded-none sm:rounded-2xl shadow-2xl border-l sm:border border-border flex flex-col overflow-hidden animate-in fade-in slide-in-from-right-6 duration-200"
+      style={{ '--popup-width': `${resize.width}px` } as React.CSSProperties}
+      className={cn(
+        'absolute inset-x-0 bottom-0 top-12 sm:top-2 sm:left-auto sm:right-2 sm:bottom-2 z-30 w-full sm:w-[var(--popup-width)] max-w-full bg-background/95 backdrop-blur-md text-foreground rounded-t-2xl sm:rounded-2xl shadow-2xl border-t sm:border border-border flex flex-col overflow-hidden animate-in fade-in slide-in-from-right-6 duration-200',
+        resize.isResizing && 'select-none'
+      )}
     >
+      {/* Left-Edge Drag-Resize Handle (Desktop/Tablet) */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize climate risk panel"
+        aria-valuemin={resize.minWidth}
+        aria-valuemax={resize.maxWidth}
+        aria-valuenow={resize.width}
+        tabIndex={0}
+        title="Drag to resize panel (double-click to reset)"
+        onPointerDown={resize.startResize}
+        onKeyDown={resize.handleKeyDown}
+        onDoubleClick={resize.resetWidth}
+        className="hidden sm:flex group absolute top-0 left-0 h-full w-2.5 z-40 cursor-col-resize items-center justify-center focus:outline-none"
+      >
+        <div
+          className={cn(
+            'h-14 w-1.5 rounded-full bg-border group-hover:bg-primary/70 group-focus-visible:bg-primary transition-colors flex items-center justify-center',
+            resize.isResizing && 'bg-primary'
+          )}
+        >
+          <GripVertical className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+        </div>
+      </div>
       {/* Header Bar */}
       <div className="p-4 border-b flex-shrink-0 bg-background/80 backdrop-blur-sm space-y-2">
         <div className="flex items-start justify-between gap-2">
