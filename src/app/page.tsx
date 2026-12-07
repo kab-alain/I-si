@@ -6,6 +6,7 @@ import { Navigation } from '@/components/navigation';
 import { HeroSection } from '@/components/hero-section';
 import { AIRiskPredictor } from '@/components/ai-risk-predictor';
 import { ClimateNotifications } from '@/components/climate-notifications';
+import { SiteFooter } from '@/components/site-footer';
 
 export default function Home() {
   return (
@@ -154,6 +155,8 @@ export default function Home() {
           </Button>
         </div>
       </section>
+
+      <SiteFooter />
     </div>
   );
 }
