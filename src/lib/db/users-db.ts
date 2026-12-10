@@ -133,3 +133,77 @@ export async function updateNonAdminUserRole(
   await query('DELETE FROM auth_sessions WHERE user_id = $1', [userId]);
   return mapUser(res.rows[0]);
 }
+
+export interface AdminUserUpdateInput {
+  name: string;
+  email: string;
+  organization: string | null;
+  role?: 'public_user' | 'analyst';
+  approvalStatus?: ApprovalStatus;
+  passwordHash?: string;
+  revokeSessions?: boolean;
+}
+
+/**
+ * Full admin edit of a user's details (name, email, organization, and for non-admins: role & approval status;
+ * plus optional password reset). Revokes active sessions when security-sensitive fields change.
+ */
+export async function updateUserDetails(
+  userId: string,
+  input: AdminUserUpdateInput
+): Promise<User | null> {
+  const emailLower = input.email.toLowerCase().trim();
+  const nameTrimmed = input.name.trim();
+  const orgNormalized = input.organization ? input.organization.trim() || null : null;
+
+  const setClauses: string[] = [
+    'name = $1',
+    'email = $2',
+    'organization = $3',
+  ];
+  const params: unknown[] = [nameTrimmed, emailLower, orgNormalized];
+
+  if (input.role) {
+    params.push(input.role);
+    setClauses.push(`role = $${params.length}`);
+  }
+  if (input.approvalStatus) {
+    params.push(input.approvalStatus);
+    setClauses.push(`approval_status = $${params.length}`);
+  }
+  if (input.passwordHash) {
+    params.push(input.passwordHash);
+    setClauses.push(`password_hash = $${params.length}`);
+  }
+
+  params.push(userId);
+  const res = await query(
+    `UPDATE users
+     SET ${setClauses.join(', ')}
+     WHERE id = $${params.length}
+     RETURNING ${USER_SELECT}`,
+    params
+  );
+
+  if (res.rows.length === 0) return null;
+
+  if (input.revokeSessions) {
+    await query('DELETE FROM auth_sessions WHERE user_id = $1', [userId]);
+  }
+
+  return mapUser(res.rows[0]);
+}
+
+/**
+ * Deletes a non-admin user account (admin accounts are protected).
+ */
+export async function deleteNonAdminUser(userId: string): Promise<User | null> {
+  const res = await query(
+    `DELETE FROM users
+     WHERE id = $1 AND role IN ('public_user', 'analyst')
+     RETURNING ${USER_SELECT}`,
+    [userId]
+  );
+  if (res.rows.length === 0) return null;
+  return mapUser(res.rows[0]);
+}

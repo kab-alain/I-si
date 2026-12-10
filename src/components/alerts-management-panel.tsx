@@ -32,11 +32,12 @@ function reviewStatusBadge(status: AlertReviewStatus) {
   }
 }
 
-export function AlertsManagementPanel() {
+export function AlertsManagementPanel({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const [alerts, setAlerts] = useState<RiskAlert[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notesById, setNotesById] = useState<Record<string, string>>({});
+  const [statusFilter, setStatusFilter] = useState<'all' | AlertReviewStatus>('all');
   const user = useAuthStore((s) => s.user);
   const canReview = canReviewAlerts(user?.role);
   const canDelete = canDeleteAlerts(user?.role);
@@ -44,7 +45,7 @@ export function AlertsManagementPanel() {
   const fetchAlerts = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/alerts');
+      const res = await fetch('/api/alerts', { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setAlerts(data.alerts ?? []);
@@ -57,7 +58,7 @@ export function AlertsManagementPanel() {
 
   useEffect(() => {
     fetchAlerts();
-  }, []);
+  }, [refreshSignal]);
 
   const handleReview = async (alertId: string, decision: 'approve' | 'reject') => {
     setBusyId(alertId);
@@ -154,14 +155,16 @@ export function AlertsManagementPanel() {
   const pendingCount = alerts.filter((a) => a.reviewStatus === 'pending_review').length;
   const approvedCount = alerts.filter((a) => a.reviewStatus === 'approved').length;
   const publishedCount = alerts.filter((a) => a.reviewStatus === 'published').length;
+  const visibleAlerts =
+    statusFilter === 'all' ? alerts : alerts.filter((a) => a.reviewStatus === statusFilter);
 
   return (
     <Card className="shadow-sm">
       <CardHeader>
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <CardTitle className="flex items-center gap-2 text-base">
-              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0" />
               Analyst Notification Review &amp; Approval Queue
             </CardTitle>
             <CardDescription className="text-xs mt-1">
@@ -169,16 +172,32 @@ export function AlertsManagementPanel() {
               authorized Analyst review and approval before public publication or email delivery.
             </CardDescription>
           </div>
-          <Button variant="outline" size="sm" onClick={fetchAlerts} disabled={loading}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+          <Button variant="outline" size="sm" onClick={fetchAlerts} disabled={loading} className="shrink-0">
+            <RefreshCw className={`h-4 w-4 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
         </div>
         <div className="flex gap-2 pt-2 flex-wrap">
-          <Badge className="bg-amber-500 text-black">{pendingCount} pending review</Badge>
-          <Badge className="bg-blue-600 text-white">{approvedCount} approved</Badge>
-          <Badge className="bg-emerald-600 text-white">{publishedCount} published</Badge>
-          <Badge variant="outline">{alerts.length} total</Badge>
+          <button type="button" onClick={() => setStatusFilter(statusFilter === 'pending_review' ? 'all' : 'pending_review')}>
+            <Badge className={`bg-amber-500 text-black cursor-pointer ${statusFilter === 'pending_review' ? 'ring-2 ring-amber-300' : ''}`}>
+              {pendingCount} pending review
+            </Badge>
+          </button>
+          <button type="button" onClick={() => setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')}>
+            <Badge className={`bg-blue-600 text-white cursor-pointer ${statusFilter === 'approved' ? 'ring-2 ring-blue-300' : ''}`}>
+              {approvedCount} approved
+            </Badge>
+          </button>
+          <button type="button" onClick={() => setStatusFilter(statusFilter === 'published' ? 'all' : 'published')}>
+            <Badge className={`bg-emerald-600 text-white cursor-pointer ${statusFilter === 'published' ? 'ring-2 ring-emerald-300' : ''}`}>
+              {publishedCount} published
+            </Badge>
+          </button>
+          <button type="button" onClick={() => setStatusFilter('all')}>
+            <Badge variant={statusFilter === 'all' ? 'secondary' : 'outline'} className="cursor-pointer">
+              {alerts.length} total
+            </Badge>
+          </button>
         </div>
       </CardHeader>
       <CardContent>
@@ -193,9 +212,16 @@ export function AlertsManagementPanel() {
             No candidate environmental alerts recorded yet. Alerts are queued automatically when valid,
             non-stale flood or drought indicators exceed the configured thresholds.
           </p>
+        ) : visibleAlerts.length === 0 ? (
+          <div className="text-center py-6 space-y-2">
+            <p className="text-sm text-muted-foreground">No alerts match the selected status filter.</p>
+            <Button size="sm" variant="outline" onClick={() => setStatusFilter('all')}>
+              Show All Alerts
+            </Button>
+          </div>
         ) : (
           <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
-            {alerts.map((alert) => {
+            {visibleAlerts.map((alert) => {
               const isBusy = busyId === alert.id;
               return (
                 <div

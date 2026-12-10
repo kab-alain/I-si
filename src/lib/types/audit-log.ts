@@ -5,6 +5,8 @@
 export type AuditAction =
   | 'login'
   | 'user_signup'
+  | 'user_updated'
+  | 'user_deleted'
   | 'analyst_approved'
   | 'analyst_rejected'
   | 'user_role_updated'
