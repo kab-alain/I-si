@@ -1,5 +1,6 @@
 import { Pool, PoolConfig } from 'pg';
 import { parse } from 'pg-connection-string';
+import { hashPassword } from '../auth/password';
 
 function getDatabaseUrl(): string {
   const url = process.env.DATABASE_URL?.trim();
@@ -75,6 +76,9 @@ export async function initDb() {
       }
     }
 
+    // TEMPORARY TESTING ADMIN: remove this and delete the row from `users` after testing.
+    const tempTestAdminHash = await hashPassword('admin1234');
+
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -97,6 +101,16 @@ export async function initDb() {
       await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);`);
       await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS organization VARCHAR(255);`);
       await client.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status VARCHAR(50) DEFAULT 'approved';`);
+
+      // TEMPORARY TESTING ADMIN: keeps admin@isi.rw / admin1234 alive during testing (remove after testing).
+      await client.query(
+        `INSERT INTO users (email, name, role, password_hash, approval_status)
+         VALUES ($1, $2, 'admin', $3, 'approved')
+         ON CONFLICT (email, role) DO UPDATE
+         SET password_hash = EXCLUDED.password_hash,
+             approval_status = 'approved'`,
+        ['admin@isi.rw', 'System Administrator', tempTestAdminHash]
+      );
 
       // 2. Notification Subscriptions
       await client.query(`
