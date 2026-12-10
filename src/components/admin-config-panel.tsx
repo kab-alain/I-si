@@ -5,26 +5,49 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Settings, Save, Database } from 'lucide-react';
+import { Settings, Save, Database, RotateCcw } from 'lucide-react';
 import type { SystemConfig } from '@/lib/db/settings-db';
 import toast from 'react-hot-toast';
 
-export function AdminConfigPanel() {
+export function AdminConfigPanel({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const [config, setConfig] = useState<SystemConfig | null>(null);
+  const [savedConfig, setSavedConfig] = useState<SystemConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    let active = true;
     (async () => {
       try {
-        const res = await fetch('/api/admin/config');
+        const res = await fetch('/api/admin/config', { cache: 'no-store' });
         const data = await res.json();
-        if (res.ok && data.config) setConfig(data.config);
+        if (active && res.ok && data.config) {
+          setConfig(data.config);
+          setSavedConfig(data.config);
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     })();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [refreshSignal]);
+
+  const hasUnsavedChanges =
+    Boolean(config && savedConfig) &&
+    JSON.stringify({
+      thresholds: config?.thresholds,
+      maxDataLagDays: config?.maxDataLagDays,
+      notificationRadiusKm: config?.notificationRadiusKm,
+      authorizedDataSources: config?.authorizedDataSources,
+    }) !==
+      JSON.stringify({
+        thresholds: savedConfig?.thresholds,
+        maxDataLagDays: savedConfig?.maxDataLagDays,
+        notificationRadiusKm: savedConfig?.notificationRadiusKm,
+        authorizedDataSources: savedConfig?.authorizedDataSources,
+      });
 
   const handleSave = async () => {
     if (!config) return;
@@ -43,6 +66,7 @@ export function AdminConfigPanel() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save configuration');
       setConfig(data.config);
+      setSavedConfig(data.config);
       toast.success('System configuration saved');
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Save failed');
@@ -75,10 +99,27 @@ export function AdminConfigPanel() {
               proximity radius, and authorized external data-source registry.
             </CardDescription>
           </div>
-          <Button size="sm" onClick={handleSave} disabled={saving}>
-            <Save className="h-4 w-4 mr-1.5" />
-            {saving ? 'Saving…' : 'Save Settings'}
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            {hasUnsavedChanges && (
+              <>
+                <Badge className="bg-amber-500 text-black text-[11px]">Unsaved changes</Badge>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => savedConfig && setConfig(savedConfig)}
+                  disabled={saving}
+                >
+                  <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+                  Discard
+                </Button>
+              </>
+            )}
+            <Button size="sm" onClick={handleSave} disabled={saving || !hasUnsavedChanges}>
+              <Save className="h-4 w-4 mr-1.5" />
+              {saving ? 'Saving…' : 'Save Settings'}
+            </Button>
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-5 text-sm">
@@ -152,9 +193,15 @@ export function AdminConfigPanel() {
         </div>
 
         <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Database className="h-4 w-4 text-primary" />
-            <span>Authorized Data Sources</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <Database className="h-4 w-4 text-primary" />
+              <span>Authorized Data Sources</span>
+            </div>
+            <span className="text-[11px] text-muted-foreground">
+              {config.authorizedDataSources.filter((d) => d.enabled).length} of{' '}
+              {config.authorizedDataSources.length} enabled
+            </span>
           </div>
           <div className="space-y-2">
             {config.authorizedDataSources.map((ds, idx) => (
