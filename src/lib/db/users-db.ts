@@ -207,3 +207,11 @@ export async function deleteNonAdminUser(userId: string): Promise<User | null> {
   if (res.rows.length === 0) return null;
   return mapUser(res.rows[0]);
 }
+
+/**
+ * Revokes all active sessions and pending login challenges for a specific user.
+ */
+export async function revokeUserSessions(userId: string): Promise<number> {
+  const res = await query('DELETE FROM auth_sessions WHERE user_id = $1', [userId]);
+  return res.rowCount ?? 0;
+}

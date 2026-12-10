@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 export function AdminConfigPanel({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const [config, setConfig] = useState<SystemConfig | null>(null);
   const [savedConfig, setSavedConfig] = useState<SystemConfig | null>(null);
+  const [defaultConfig, setDefaultConfig] = useState<SystemConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -24,6 +25,7 @@ export function AdminConfigPanel({ refreshSignal = 0 }: { refreshSignal?: number
         if (active && res.ok && data.config) {
           setConfig(data.config);
           setSavedConfig(data.config);
+          if (data.defaults) setDefaultConfig(data.defaults);
         }
       } finally {
         if (active) setLoading(false);
@@ -75,6 +77,18 @@ export function AdminConfigPanel({ refreshSignal = 0 }: { refreshSignal?: number
     }
   };
 
+  const handleResetDefaults = () => {
+    if (!config || !defaultConfig) return;
+    setConfig({
+      ...config,
+      thresholds: { ...defaultConfig.thresholds },
+      maxDataLagDays: defaultConfig.maxDataLagDays,
+      notificationRadiusKm: defaultConfig.notificationRadiusKm,
+      authorizedDataSources: defaultConfig.authorizedDataSources.map((d) => ({ ...d })),
+    });
+    toast('Defaults loaded — click Save Settings to apply');
+  };
+
   if (loading || !config) {
     return (
       <Card>
@@ -99,7 +113,7 @@ export function AdminConfigPanel({ refreshSignal = 0 }: { refreshSignal?: number
               proximity radius, and authorized external data-source registry.
             </CardDescription>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
             {hasUnsavedChanges && (
               <>
                 <Badge className="bg-amber-500 text-black text-[11px]">Unsaved changes</Badge>
@@ -115,6 +129,16 @@ export function AdminConfigPanel({ refreshSignal = 0 }: { refreshSignal?: number
                 </Button>
               </>
             )}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={handleResetDefaults}
+              disabled={saving}
+              className="text-xs text-muted-foreground"
+            >
+              Load Defaults
+            </Button>
             <Button size="sm" onClick={handleSave} disabled={saving || !hasUnsavedChanges}>
               <Save className="h-4 w-4 mr-1.5" />
               {saving ? 'Saving…' : 'Save Settings'}
