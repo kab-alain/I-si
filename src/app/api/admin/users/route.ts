@@ -4,9 +4,11 @@ import { hashPassword, validatePassword } from '@/lib/auth/password';
 import { saveAuditLog } from '@/lib/audit';
 import { NextResponse } from 'next/server';
 import {
+  createUser,
   deleteNonAdminUser,
   getAllUsers,
   getUserById,
+  revokeUserSessions,
   updateNonAdminUserRole,
   updateUserApprovalStatus,
   updateUserDetails,
@@ -29,6 +31,91 @@ export async function GET(request: Request) {
     return NextResponse.json({ users }, { status: 200 });
   } catch (error: unknown) {
     console.error('[API Admin Users] Error:', error);
+    return NextResponse.json({ error: 'Service unavailable' }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const access = await authorize(request, ['admin']);
+    if (access.error) return access.error;
+
+    const body = await request.json().catch(() => null);
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
+    const role = typeof body?.role === 'string' ? body.role : '';
+    const organization = typeof body?.organization === 'string' ? body.organization.trim() : '';
+    const approvalStatusRaw =
+      typeof body?.approvalStatus === 'string' ? body.approvalStatus : 'approved';
+
+    if (!name || name.length > 255) {
+      return NextResponse.json({ error: 'Valid full name (1–255 characters) is required' }, { status: 400 });
+    }
+    if (!email || email.length > 255 || !EMAIL_RE.test(email)) {
+      return NextResponse.json({ error: 'A valid email address is required' }, { status: 400 });
+    }
+    const pwErr = validatePassword(password);
+    if (pwErr || password.length > 1024) {
+      return NextResponse.json({ error: pwErr || 'Invalid password' }, { status: 400 });
+    }
+    if (organization.length > 255) {
+      return NextResponse.json({ error: 'Organization must be 255 characters or fewer' }, { status: 400 });
+    }
+
+    const roleCheck = validateRoleAssignment({
+      context: 'admin_update',
+      actorRole: access.user.role,
+      targetCurrentRole: 'public_user',
+      requestedRole: role,
+    });
+    if (!roleCheck.allowed) {
+      return NextResponse.json({ error: roleCheck.reason }, { status: 403 });
+    }
+
+    if (!VALID_APPROVAL_STATUSES.includes(approvalStatusRaw as ApprovalStatus)) {
+      return NextResponse.json({ error: 'Invalid approval status' }, { status: 400 });
+    }
+
+    const passwordHash = await hashPassword(password);
+    try {
+      const created = await createUser(
+        email,
+        name,
+        role as 'public_user' | 'analyst',
+        passwordHash,
+        {
+          organization: organization || undefined,
+          approvalStatus: approvalStatusRaw as ApprovalStatus,
+        }
+      );
+
+      await saveAuditLog('user_created', {
+        user: access.user.email,
+        targetUserId: created.id,
+        targetEmail: created.email,
+        targetRole: created.role,
+        approvalStatus: created.approvalStatus,
+        details: `Administrator created ${created.role} account ${created.email} (${created.approvalStatus}).`,
+        time: new Date().toISOString(),
+      });
+
+      return NextResponse.json(
+        { user: created, message: `Created ${created.role} account for ${created.name}` },
+        { status: 201 }
+      );
+    } catch (dbErr: unknown) {
+      const code = (dbErr as { code?: string })?.code;
+      if (code === '23505') {
+        return NextResponse.json(
+          { error: 'An account with that email and role already exists.' },
+          { status: 409 }
+        );
+      }
+      throw dbErr;
+    }
+  } catch (error: unknown) {
+    console.error('[API Admin Users POST] Error:', error);
     return NextResponse.json({ error: 'Service unavailable' }, { status: 500 });
   }
 }
@@ -178,6 +265,33 @@ export async function PATCH(request: Request) {
         }
         throw dbErr;
       }
+    }
+
+    // 1.5 Revoke all active sessions for a specific user
+    if (action === 'revoke_sessions') {
+      const target = await getUserById(userId);
+      if (!target) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      }
+      if (target.id === access.user.id) {
+        return NextResponse.json(
+          { error: 'Use Sign Out to end your own administrator session.' },
+          { status: 400 }
+        );
+      }
+      const revokedCount = await revokeUserSessions(userId);
+      await saveAuditLog('user_sessions_revoked', {
+        user: access.user.email,
+        targetUserId: userId,
+        targetEmail: target.email,
+        revokedCount,
+        details: `Administrator revoked ${revokedCount} active session(s) for ${target.email}.`,
+        time: new Date().toISOString(),
+      });
+      return NextResponse.json({
+        revokedCount,
+        message: `Revoked ${revokedCount} active session(s) for ${target.name}`,
+      });
     }
 
     // 2. Role permission assignment (public_user <-> analyst; never admin escalation/demotion)

@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ScrollText, RefreshCw, Calendar, X, Search, Download } from 'lucide-react';
+import { ScrollText, RefreshCw, Calendar, X, Search, Download, Trash2 } from 'lucide-react';
 import type { AuditLogEntry } from '@/lib/types/audit-log';
 import toast from 'react-hot-toast';
 
@@ -24,6 +24,26 @@ export function AuditLogsPanel({ refreshSignal = 0 }: { refreshSignal?: number }
   const [actionFilter, setActionFilter] = useState<string>('all');
   const [hideRoutineReads, setHideRoutineReads] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [pruning, setPruning] = useState(false);
+
+  const handlePruneOldLogs = async () => {
+    setPruning(true);
+    try {
+      const res = await fetch('/api/admin/maintenance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'prune_audit_logs', olderThanDays: 90 }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to prune audit logs');
+      toast.success(data.message);
+      fetchLogs();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Prune failed');
+    } finally {
+      setPruning(false);
+    }
+  };
 
   const fetchLogs = async () => {
     setLoading(true);
@@ -82,16 +102,24 @@ export function AuditLogsPanel({ refreshSignal = 0 }: { refreshSignal?: number }
         return 'Login';
       case 'user_signup':
         return 'User Signup';
+      case 'user_created':
+        return 'User Created';
       case 'user_updated':
         return 'User Updated';
       case 'user_deleted':
         return 'User Deleted';
+      case 'user_sessions_revoked':
+        return 'Sessions Revoked';
       case 'user_role_updated':
         return 'Role Changed';
       case 'analyst_approved':
         return 'Analyst Approved';
       case 'analyst_rejected':
         return 'Analyst Rejected';
+      case 'subscription_updated':
+        return 'Subscription Updated';
+      case 'subscription_deleted':
+        return 'Subscription Deleted';
       case 'alert_created':
         return 'Alert Created';
       case 'alert_approved':
@@ -104,8 +132,12 @@ export function AuditLogsPanel({ refreshSignal = 0 }: { refreshSignal?: number }
         return 'Alert Deleted';
       case 'scheduled_notification_dispatch':
         return 'Scheduled Dispatch';
+      case 'manual_notification_dispatch':
+        return 'Manual Dispatch';
       case 'system_config_updated':
         return 'Config Updated';
+      case 'maintenance_action':
+        return 'Maintenance';
       case 'report_download':
         return 'Report Download';
       case 'FETCH_USERS':
@@ -120,6 +152,7 @@ export function AuditLogsPanel({ refreshSignal = 0 }: { refreshSignal?: number }
       case 'login':
         return 'bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200';
       case 'user_signup':
+      case 'user_created':
       case 'analyst_approved':
       case 'alert_approved':
       case 'alert_published':
@@ -127,12 +160,17 @@ export function AuditLogsPanel({ refreshSignal = 0 }: { refreshSignal?: number }
         return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200';
       case 'user_updated':
       case 'user_role_updated':
+      case 'subscription_updated':
       case 'system_config_updated':
+      case 'maintenance_action':
         return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200';
       case 'alert_created':
       case 'scheduled_notification_dispatch':
+      case 'manual_notification_dispatch':
+      case 'user_sessions_revoked':
         return 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200';
       case 'user_deleted':
+      case 'subscription_deleted':
       case 'analyst_rejected':
       case 'alert_rejected':
       case 'alert_deleted':
@@ -224,7 +262,18 @@ export function AuditLogsPanel({ refreshSignal = 0 }: { refreshSignal?: number }
               Logins, account edits, role changes, alert reviews, config updates, and report exports.
             </CardDescription>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handlePruneOldLogs}
+              disabled={loading || pruning}
+              className="text-destructive hover:text-destructive"
+              title="Delete audit logs older than 90 days"
+            >
+              <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+              {pruning ? 'Pruning…' : 'Prune >90d'}
+            </Button>
             <Button
               variant="outline"
               size="sm"

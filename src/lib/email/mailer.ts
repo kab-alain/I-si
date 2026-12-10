@@ -476,3 +476,40 @@ export async function verifyEmailConfig(): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Send a diagnostic test email to an administrator address
+ */
+export async function sendAdminTestEmail(toEmail: string): Promise<{ ok: boolean; error?: string }> {
+  if (!EMAIL_USER || !EMAIL_APP_PASSWORD) {
+    return { ok: false, error: 'Email transport credentials are not configured on the server.' };
+  }
+  try {
+    const transport = getTransporter();
+    const sentAt = new Date().toISOString();
+    await transport.sendMail({
+      from: `"${EMAIL_FROM_NAME}" <${EMAIL_USER}>`,
+      to: toEmail,
+      subject: '[ISI App] Admin Email Diagnostics Test',
+      text: `This is an automated diagnostic test email sent from the ISI Admin Dashboard at ${sentAt}.`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
+          <div style="background: #1e293b; color: #fff; padding: 16px 20px;">
+            <h2 style="margin: 0; font-size: 16px;">ISI App — Admin Email Diagnostics</h2>
+          </div>
+          <div style="padding: 20px; color: #1f2937; font-size: 14px; line-height: 1.5;">
+            <p style="margin-top: 0;">SMTP delivery is working properly.</p>
+            <p><strong>Recipient:</strong> ${escapeHtml(toEmail)}</p>
+            <p><strong>Timestamp (UTC):</strong> ${escapeHtml(sentAt)}</p>
+          </div>
+        </div>
+      `,
+    });
+    return { ok: true };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'SMTP delivery failed',
+    };
+  }
+}

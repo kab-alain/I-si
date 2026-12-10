@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { authorize } from '@/lib/auth/session';
-import { getSystemConfig, updateSystemConfig, type AuthorizedDataSourceSetting } from '@/lib/db/settings-db';
+import {
+  DEFAULT_SYSTEM_CONFIG,
+  getSystemConfig,
+  updateSystemConfig,
+  type AuthorizedDataSourceSetting,
+} from '@/lib/db/settings-db';
 import { saveAuditLog } from '@/lib/audit';
 
 export async function GET(request: Request) {
@@ -9,7 +14,7 @@ export async function GET(request: Request) {
     if (access.error) return access.error;
 
     const config = await getSystemConfig();
-    return NextResponse.json({ config });
+    return NextResponse.json({ config, defaults: DEFAULT_SYSTEM_CONFIG });
   } catch (error) {
     console.error('[API Admin Config GET]', error);
     return NextResponse.json({ error: 'Failed to load system configuration' }, { status: 500 });
