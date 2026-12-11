@@ -23,6 +23,9 @@ export type AuditAction =
   | 'manual_notification_dispatch'
   | 'system_config_updated'
   | 'maintenance_action'
+  | 'ml_model_retrained'
+  | 'ml_model_activated'
+  | 'national_risk_scan'
   | 'report_download'
   | 'FETCH_USERS';
 

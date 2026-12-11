@@ -138,6 +138,12 @@ export function AuditLogsPanel({ refreshSignal = 0 }: { refreshSignal?: number }
         return 'Config Updated';
       case 'maintenance_action':
         return 'Maintenance';
+      case 'ml_model_retrained':
+        return 'ML Models Retrained';
+      case 'ml_model_activated':
+        return 'ML Model Switched';
+      case 'national_risk_scan':
+        return '30-District Scan';
       case 'report_download':
         return 'Report Download';
       case 'FETCH_USERS':
@@ -163,6 +169,9 @@ export function AuditLogsPanel({ refreshSignal = 0 }: { refreshSignal?: number }
       case 'subscription_updated':
       case 'system_config_updated':
       case 'maintenance_action':
+      case 'ml_model_retrained':
+      case 'ml_model_activated':
+      case 'national_risk_scan':
         return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200';
       case 'alert_created':
       case 'scheduled_notification_dispatch':

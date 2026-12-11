@@ -3,6 +3,7 @@ export type AdminSectionId =
   | 'users'
   | 'subscribers'
   | 'alerts'
+  | 'models'
   | 'data'
   | 'config'
   | 'security'

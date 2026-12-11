@@ -48,7 +48,12 @@ const mapStyles = [
   { value: 'satellite-streets-v12', label: 'Hybrid', icon: Satellite },
 ];
 
-const CHOROPLETH_IDS = new Set(['rema-2018-vulnerability', 'rema-2018-exposure']);
+const CHOROPLETH_IDS = new Set([
+  'rema-2018-vulnerability',
+  'rema-2018-exposure',
+  'national-flood-risk',
+  'national-drought-risk',
+]);
 
 export function LayerControls({
   selectedLayers,

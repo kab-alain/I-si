@@ -24,6 +24,8 @@ import {
 import { AlertsManagementPanel } from '@/components/alerts-management-panel';
 import { AuditLogsPanel } from '@/components/audit-logs-panel';
 import { AdminConfigPanel } from '@/components/admin-config-panel';
+import { ModelPerformancePanel } from '@/components/model-performance-panel';
+import { NationalRiskSummaryPanel } from '@/components/national-risk-summary-panel';
 import { AdminSidebar, ADMIN_SECTION_TITLES } from '@/components/admin/admin-sidebar';
 import { AdminUsersSection } from '@/components/admin/admin-users-section';
 import { AdminSubscribersSection } from '@/components/admin/admin-subscribers-section';
@@ -44,6 +46,7 @@ const VALID_SECTIONS: readonly AdminSectionId[] = [
   'users',
   'subscribers',
   'alerts',
+  'models',
   'data',
   'config',
   'security',
@@ -543,8 +546,17 @@ function AdminConsoleShell() {
                 </div>
               </CardHeader>
             </Card>
+            <NationalRiskSummaryPanel
+              refreshSignal={refreshSignal}
+              onScanComplete={() => fetchAllAdminData(false, true)}
+            />
             <AlertsManagementPanel refreshSignal={refreshSignal} />
           </div>
+        )}
+
+        {/* AI / ML MODELS & CALIBRATION SECTION */}
+        {activeSection === 'models' && (
+          <ModelPerformancePanel canManage={true} refreshSignal={refreshSignal} />
         )}
 
         {/* DATA, ANALYSES & CACHE SECTION */}
