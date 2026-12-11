@@ -37,6 +37,9 @@ import { ExtremeWeatherEvents } from './components/extreme-weather-events';
 import { HistoricalMode } from './components/historical-mode';
 import { InsightsAIHelper } from '@/components/insights-ai-helper';
 import { AlertsManagementPanel } from '@/components/alerts-management-panel';
+import { ScenarioAnalysisPanel } from '@/components/scenario-analysis-panel';
+import { ModelPerformancePanel } from '@/components/model-performance-panel';
+import { NationalRiskSummaryPanel } from '@/components/national-risk-summary-panel';
 import {
   DEFAULT_DISTRICT_NAME,
   RWANDA_PROVINCES,
@@ -389,10 +392,13 @@ function DashboardContent() {
 
             <div className="lg:col-span-2">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="grid w-full grid-cols-3 lg:grid-cols-7">
+                <TabsList className="flex flex-wrap h-auto gap-1 w-full justify-start p-1">
                   <TabsTrigger value="overview">Overview</TabsTrigger>
                   <TabsTrigger value="detailed">Detailed</TabsTrigger>
                   <TabsTrigger value="comparison">Compare</TabsTrigger>
+                  <TabsTrigger value="scenarios">Scenarios</TabsTrigger>
+                  <TabsTrigger value="models">ML Models</TabsTrigger>
+                  <TabsTrigger value="national">National (30)</TabsTrigger>
                   <TabsTrigger value="satellite">Satellite</TabsTrigger>
                   <TabsTrigger value="indices">Indices</TabsTrigger>
                   <TabsTrigger value="extreme">Extreme</TabsTrigger>
@@ -661,6 +667,26 @@ function DashboardContent() {
                     lon={selectedDistrict.lon}
                     locationName={districtLabel}
                   />
+                </TabsContent>
+
+                <TabsContent value="scenarios" className="mt-6">
+                  <ScenarioAnalysisPanel
+                    district={selectedDistrict.name}
+                    province={selectedDistrict.province}
+                    peakDailyRainMm={locationRisk?.peak ?? null}
+                    rain7dMm={locationRisk?.rain7 ?? null}
+                    rain30dMm={locationRisk?.rain30 ?? null}
+                    normal30dMm={locationRisk?.normal30 ?? null}
+                    tempAnomalyC={locationRisk?.anomaly ?? null}
+                  />
+                </TabsContent>
+
+                <TabsContent value="models" className="mt-6">
+                  <ModelPerformancePanel canManage={false} />
+                </TabsContent>
+
+                <TabsContent value="national" className="mt-6">
+                  <NationalRiskSummaryPanel />
                 </TabsContent>
 
                 <TabsContent value="reviews" className="mt-6">

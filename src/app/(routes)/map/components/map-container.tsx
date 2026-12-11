@@ -19,7 +19,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { useMapStore } from '@/lib/store/map-store';
 import type { Coordinates } from '@/types';
 import type { RwandaDistrictOption, RwandaProvince } from '@/lib/data/rwanda-districts';
-import { X, Locate, MapPin } from 'lucide-react';
+import { X, Locate, MapPin, Download, Globe, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import toast from 'react-hot-toast';
 import { sentinelHubAPI } from '@/lib/api/sentinel-hub';
@@ -28,6 +28,9 @@ import { useGeolocation } from '@/hooks/use-geolocation';
 import { LocationAnalyticsPanel } from '@/components/location-analytics-panel';
 import { ClimateRiskPopup } from '@/components/ClimateRiskPopup';
 import { LayerLegend } from './layer-legend';
+import { useAuthStore } from '@/lib/store/auth-store';
+import { isAnalystOrAdmin } from '@/lib/auth/permissions';
+import type { NationalRiskSnapshot } from '@/lib/server/national-risk-scan';
 
 interface DistrictGeoJsonFeature {
   type: 'Feature';
@@ -60,6 +63,8 @@ interface HoveredDistrictInfo {
   province: string;
   exposure: number;
   vulnerability: number;
+  liveFlood?: number | null;
+  liveDrought?: number | null;
 }
 
 export function MapContainer({
@@ -110,6 +115,10 @@ export function MapContainer({
     clearMarkers,
   } = useMapStore();
 
+  const currentUser = useAuthStore((s) => s.user);
+  const canRunNationalScan = isAnalystOrAdmin(currentUser?.role);
+  const [scanningNational, setScanningNational] = useState(false);
+
   // Fetch Rwanda ADM2 GeoJSON boundaries + REMA 2018 district indices
   const { data: districtsGeoJson } = useQuery<DistrictGeoJsonCollection>({
     queryKey: ['rwanda-adm2-districts-geojson'],
@@ -122,22 +131,97 @@ export function MapContainer({
     retry: 1,
   });
 
+  // Fetch latest persisted 30-district national risk snapshot
+  const { data: nationalData, refetch: refetchNational } = useQuery<{
+    snapshot: NationalRiskSnapshot | null;
+  }>({
+    queryKey: ['national-risk-snapshot'],
+    queryFn: async () => {
+      const res = await fetch('/api/assessments/national', { cache: 'no-store' });
+      if (!res.ok) return { snapshot: null };
+      return res.json();
+    },
+    staleTime: 1000 * 60 * 5,
+    retry: 0,
+  });
+
+  const nationalByDistrict = useMemo(() => {
+    const map: Record<string, NationalRiskSnapshot['districts'][number]> = {};
+    for (const row of nationalData?.snapshot?.districts ?? []) {
+      map[row.district.toLowerCase()] = row;
+    }
+    return map;
+  }, [nationalData]);
+
   const filteredDistrictsGeoJson = useMemo(() => {
     if (!districtsGeoJson) return null;
-    if (!selectedProvince || selectedProvince === 'All') return districtsGeoJson;
+    const baseFeatures =
+      !selectedProvince || selectedProvince === 'All'
+        ? districtsGeoJson.features
+        : districtsGeoJson.features.filter((f) => f.properties.province === selectedProvince);
+
     return {
       ...districtsGeoJson,
-      features: districtsGeoJson.features.filter(
-        (f) => f.properties.province === selectedProvince
-      ),
+      features: baseFeatures.map((f) => {
+        const live = nationalByDistrict[f.properties.shapeName.toLowerCase()];
+        return {
+          ...f,
+          properties: {
+            ...f.properties,
+            live_flood_score: live?.currentFlood ?? -1,
+            live_drought_score: live?.currentDrought ?? -1,
+            live_flood_pred7d: live?.predictedFlood7d ?? -1,
+            live_drought_pred30d: live?.predictedDrought30d ?? -1,
+          },
+        };
+      }),
     };
-  }, [districtsGeoJson, selectedProvince]);
+  }, [districtsGeoJson, selectedProvince, nationalByDistrict]);
 
   const showBoundaries = selectedLayers.includes('rwanda-adm2-boundaries');
   const showVulnerabilityChoropleth = selectedLayers.includes('rema-2018-vulnerability');
   const showExposureChoropleth = selectedLayers.includes('rema-2018-exposure');
+  const showNationalFlood = selectedLayers.includes('national-flood-risk');
+  const showNationalDrought = selectedLayers.includes('national-drought-risk');
   const showAnyDistrictLayer =
-    showBoundaries || showVulnerabilityChoropleth || showExposureChoropleth;
+    showBoundaries ||
+    showVulnerabilityChoropleth ||
+    showExposureChoropleth ||
+    showNationalFlood ||
+    showNationalDrought;
+
+  const handleRunNationalScan = async () => {
+    setScanningNational(true);
+    try {
+      toast('Scanning all 30 Rwanda districts…');
+      const res = await fetch('/api/assessments/national', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'National scan failed');
+      await refetchNational();
+      toast.success(data.message);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'National scan failed');
+    } finally {
+      setScanningNational(false);
+    }
+  };
+
+  const handleExportGeoJson = () => {
+    if (!filteredDistrictsGeoJson) {
+      toast.error('District boundaries not loaded yet');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(filteredDistrictsGeoJson, null, 2)], {
+      type: 'application/geo+json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rwanda-adm2-climate-risk-${new Date().toISOString().slice(0, 10)}.geojson`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Exported Rwanda 30-district GeoJSON layer');
+  };
 
   // Fly to district when selected from the Geographical Filter
   useEffect(() => {
@@ -405,14 +489,63 @@ export function MapContainer({
               Show Climate Panel
             </Button>
           )}
+          {canRunNationalScan && (showNationalFlood || showNationalDrought) && (
+            <Button
+              variant="default"
+              size="sm"
+              onClick={handleRunNationalScan}
+              disabled={scanningNational}
+              className="shadow-lg"
+            >
+              {scanningNational ? (
+                <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+              ) : (
+                <Globe className="h-4 w-4 mr-1.5" />
+              )}
+              {scanningNational ? 'Scanning 30 Districts…' : 'Scan 30 Districts'}
+            </Button>
+          )}
+          {filteredDistrictsGeoJson && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleExportGeoJson}
+              className="shadow-lg"
+              title="Export 30-district GeoJSON with REMA 2018 & live national risk attributes"
+            >
+              <Download className="h-4 w-4 mr-1.5" />
+              GeoJSON
+            </Button>
+          )}
         </div>
 
-        {/* Hovered District REMA 2018 Context Tooltip */}
+        {/* Hovered District REMA 2018 & Live National Context Tooltip */}
         {hoveredDistrict && showAnyDistrictLayer && (
           <div className="hidden sm:block absolute bottom-16 left-4 z-10 max-w-xs rounded-lg border bg-background/95 backdrop-blur px-3 py-2 shadow-lg text-xs pointer-events-none">
             <p className="font-semibold text-foreground">
               {hoveredDistrict.name} District · {hoveredDistrict.province}
             </p>
+            {(nationalByDistrict[hoveredDistrict.name.toLowerCase()]?.currentFlood != null ||
+              nationalByDistrict[hoveredDistrict.name.toLowerCase()]?.currentDrought != null) && (
+              <p className="text-[11px] text-foreground mt-0.5">
+                Live Scan: Flood{' '}
+                <strong>
+                  {Math.round(
+                    (nationalByDistrict[hoveredDistrict.name.toLowerCase()]?.currentFlood ?? 0) *
+                      100
+                  )}
+                  %
+                </strong>{' '}
+                · Drought{' '}
+                <strong>
+                  {Math.round(
+                    (nationalByDistrict[hoveredDistrict.name.toLowerCase()]?.currentDrought ?? 0) *
+                      100
+                  )}
+                  %
+                </strong>
+              </p>
+            )}
             <p className="text-[11px] text-muted-foreground mt-0.5">
               REMA 2018 baseline (Table 3.12): Exposure{' '}
               <strong className="text-foreground">{hoveredDistrict.exposure.toFixed(3)}</strong> ·
@@ -520,34 +653,69 @@ export function MapContainer({
                 id="rwanda-adm2-hit-fill"
                 type="fill"
                 paint={{
-                  'fill-color': showVulnerabilityChoropleth
+                  'fill-color': showNationalFlood
                     ? [
-                        'interpolate',
-                        ['linear'],
-                        ['get', 'rema2018_vulnerability'],
-                        0.44, '#fef3c7',
-                        0.48, '#fdba74',
-                        0.52, '#f97316',
-                        0.566, '#9a3412',
-                      ]
-                    : showExposureChoropleth
-                      ? [
+                        'case',
+                        ['<', ['get', 'live_flood_score'], 0],
+                        '#64748b',
+                        [
                           'interpolate',
                           ['linear'],
-                          ['get', 'rema2018_exposure'],
-                          0.31, '#e0f2fe',
-                          0.36, '#7dd3fc',
-                          0.41, '#0284c7',
-                          0.452, '#1e3a8a',
+                          ['get', 'live_flood_score'],
+                          0.0, '#38bdf8',
+                          0.4, '#f59e0b',
+                          0.65, '#dc2626',
+                          1.0, '#7f1d1d',
+                        ],
+                      ]
+                    : showNationalDrought
+                      ? [
+                          'case',
+                          ['<', ['get', 'live_drought_score'], 0],
+                          '#64748b',
+                          [
+                            'interpolate',
+                            ['linear'],
+                            ['get', 'live_drought_score'],
+                            0.0, '#22c55e',
+                            0.4, '#eab308',
+                            0.65, '#dc2626',
+                            1.0, '#7f1d1d',
+                          ],
                         ]
-                      : '#2563eb',
+                      : showVulnerabilityChoropleth
+                        ? [
+                            'interpolate',
+                            ['linear'],
+                            ['get', 'rema2018_vulnerability'],
+                            0.44, '#fef3c7',
+                            0.48, '#fdba74',
+                            0.52, '#f97316',
+                            0.566, '#9a3412',
+                          ]
+                        : showExposureChoropleth
+                          ? [
+                              'interpolate',
+                              ['linear'],
+                              ['get', 'rema2018_exposure'],
+                              0.31, '#e0f2fe',
+                              0.36, '#7dd3fc',
+                              0.41, '#0284c7',
+                              0.452, '#1e3a8a',
+                            ]
+                          : '#2563eb',
                   'fill-opacity':
-                    showVulnerabilityChoropleth || showExposureChoropleth ? 0.55 : 0.03,
+                    showNationalFlood ||
+                    showNationalDrought ||
+                    showVulnerabilityChoropleth ||
+                    showExposureChoropleth
+                      ? 0.58
+                      : 0.03,
                 }}
               />
 
               {/* ADM2 District Outlines */}
-              {(showBoundaries || showVulnerabilityChoropleth || showExposureChoropleth) && (
+              {showAnyDistrictLayer && (
                 <Layer
                   id="rwanda-adm2-outline"
                   type="line"

@@ -127,7 +127,45 @@ export const MAP_LAYERS: readonly MapLayerDefinition[] = [
     ],
   },
 
-  // 3. Current Environmental Conditions — NASA GIBS
+  // 3. Current Environmental Conditions — Live 30-District National Risk Choropleths
+  {
+    id: 'national-flood-risk',
+    name: 'Live 30-District Flood Risk (National Scan)',
+    category: 'current_conditions',
+    categoryLabel: 'Current Environmental Conditions',
+    provider: 'ISI National Risk Scanner (NASA POWER + Open-Meteo)',
+    resolution: 'District level (30 ADM2 units)',
+    temporalCoverage: 'Latest persisted 30-district national screening snapshot',
+    units: '0–1 provisional flood hazard index',
+    description: 'Live district-level flood hazard choropleth computed across all 30 Rwanda ADM2 districts.',
+    limitations: 'Requires an Analyst or Admin to run a 30-district scan; provisional screen distinct from Meteo Rwanda official warnings.',
+    legendItems: [
+      { color: '#64748b', label: 'Unscanned / Unavailable' },
+      { color: '#38bdf8', label: 'Low flood risk (< 0.40)' },
+      { color: '#f59e0b', label: 'Moderate flood risk (0.40–0.65)' },
+      { color: '#dc2626', label: 'High flood risk (≥ 0.65)' },
+    ],
+  },
+  {
+    id: 'national-drought-risk',
+    name: 'Live 30-District Drought Risk (National Scan)',
+    category: 'current_conditions',
+    categoryLabel: 'Current Environmental Conditions',
+    provider: 'ISI National Risk Scanner (NASA POWER + Open-Meteo)',
+    resolution: 'District level (30 ADM2 units)',
+    temporalCoverage: 'Latest persisted 30-district national screening snapshot',
+    units: '0–1 provisional drought hazard index',
+    description: 'Live district-level drought stress choropleth computed across all 30 Rwanda ADM2 districts.',
+    limitations: 'Requires an Analyst or Admin to run a 30-district scan; provisional screen based on 30-day rainfall deficit and thermal anomaly.',
+    legendItems: [
+      { color: '#64748b', label: 'Unscanned / Unavailable' },
+      { color: '#22c55e', label: 'Low drought stress (< 0.40)' },
+      { color: '#eab308', label: 'Moderate drought stress (0.40–0.65)' },
+      { color: '#b91c1c', label: 'High drought stress (≥ 0.65)' },
+    ],
+  },
+
+  // 3b. Current Environmental Conditions — NASA GIBS
   {
     id: 'nasa-rainfall-anomaly',
     name: 'AIRS Daily Precipitation',

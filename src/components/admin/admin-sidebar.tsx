@@ -7,6 +7,7 @@ import {
   BellRing,
   AlertTriangle,
   Database,
+  Brain,
   Settings,
   Shield,
   ScrollText,
@@ -76,6 +77,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Maintenance',
     items: [
+      { id: 'models', label: 'AI / ML Models', icon: Brain },
       { id: 'data', label: 'Data & Analyses', icon: Database },
       { id: 'config', label: 'System Configuration', icon: Settings },
       {
@@ -105,7 +107,11 @@ export const ADMIN_SECTION_TITLES: Record<AdminSectionId, { title: string; subti
   },
   alerts: {
     title: 'Alerts & Notification Dispatch',
-    subtitle: 'Review candidate environmental alerts and manually dispatch analyst-approved advisories.',
+    subtitle: 'Review candidate environmental alerts, scan all 30 Rwanda districts, and dispatch analyst-approved advisories.',
+  },
+  models: {
+    title: 'AI / ML Models & Calibration',
+    subtitle: 'Compare Ridge, GBDT, and Random Forest benchmarks, switch the active model, or retrain live across 10 Rwanda districts.',
   },
   data: {
     title: 'Data, Analyses & Cache',
